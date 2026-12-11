@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from n_elastic_ip_pool.helper.logger_level_helper import getLoggerLevelNameFromEnv
+from n_proxy.core.helper.logger_level_helper import getLoggerLevelNameFromEnv
 
 
 class LoggerLevelHelperTest(unittest.TestCase):

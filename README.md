@@ -1,6 +1,6 @@
 # n-elastic-ip-pool
 
-`n-elastic-ip-pool` (version `1.0.8`) is a low-level Python package for discovering, validating,
+`n-elastic-ip-pool` (version `1.0.9`) is a low-level Python package for discovering, validating,
 ranking, caching, and returning working proxy/IP resources. It keeps provider
 requests behind proxy classes, selection rules inside the service layer, and
 storage access behind repository or KeyVal abstractions.
@@ -10,7 +10,7 @@ storage access behind repository or KeyVal abstractions.
 Run a deterministic local flow with injected fake providers:
 
 ```python
-from n_elastic_ip_pool.service.elastic_ip_pool_service import ElasticIpPoolService
+from n_proxy.core.service.elastic_ip_pool_service import ElasticIpPoolService
 
 
 class FakeProxyScrapeProxy:
@@ -105,7 +105,7 @@ restriction bypass behavior.
 ## Basic Usage
 
 ```python
-from n_elastic_ip_pool.service.elastic_ip_pool_service import ElasticIpPoolService
+from n_proxy.core.service.elastic_ip_pool_service import ElasticIpPoolService
 
 service = ElasticIpPoolService()
 
@@ -129,7 +129,7 @@ empty lists if no proxies pass and returning `None` when none are available.
 Return the best currently available proxy:
 
 ```python
-from n_elastic_ip_pool.service.elastic_ip_pool_service import ElasticIpPoolService
+from n_proxy.core.service.elastic_ip_pool_service import ElasticIpPoolService
 
 service = ElasticIpPoolService()
 
@@ -192,17 +192,17 @@ configured timing limit before it is considered usable.
 
 The current provider abstractions are:
 
-- `core/proxy/proxy_scrape_proxy.py` fetches candidate proxy rows from
+- `n_proxy/core/proxy/proxy_scrape_proxy.py` fetches candidate proxy rows from
   ProxyScrape.
-- `core/proxy/geonode_free_proxy_list_proxy.py` fetches fallback candidate
+- `n_proxy/core/proxy/geonode_free_proxy_list_proxy.py` fetches fallback candidate
   proxy rows from Geonode Free Proxy List.
-- `core/proxy/elastic_ip_health_check_proxy.py` tests whether a candidate proxy
+- `n_proxy/core/proxy/elastic_ip_health_check_proxy.py` tests whether a candidate proxy
   can reach the configured target URL.
-- `core/proxy/key_val_store_proxy.py` reads and writes saved proxy state through
+- `n_proxy/core/proxy/key_val_store_proxy.py` reads and writes saved proxy state through
   KeyVal.
 
-External web calls are implemented only in `core/proxy/` and are packaged under
-`n_elastic_ip_pool.proxy`. Services call those proxy classes instead of calling
+External web calls are implemented only in `n_proxy/core/proxy/` and are packaged under
+`n_proxy.core.proxy`. Services call those proxy classes instead of calling
 provider URLs directly.
 
 ## Configuration
@@ -211,10 +211,10 @@ Runtime configuration can be passed through constructors when you need custom
 providers, targets, timeouts, or validation thresholds:
 
 ```python
-from n_elastic_ip_pool.proxy.elastic_ip_health_check_proxy import ElasticIpHealthCheckProxy
-from n_elastic_ip_pool.proxy.key_val_store_proxy import KeyValStoreProxy
-from n_elastic_ip_pool.proxy.proxy_scrape_proxy import ProxyScrapeProxy
-from n_elastic_ip_pool.service.elastic_ip_pool_service import ElasticIpPoolService
+from n_proxy.core.proxy.elastic_ip_health_check_proxy import ElasticIpHealthCheckProxy
+from n_proxy.core.proxy.key_val_store_proxy import KeyValStoreProxy
+from n_proxy.core.proxy.proxy_scrape_proxy import ProxyScrapeProxy
+from n_proxy.core.service.elastic_ip_pool_service import ElasticIpPoolService
 
 service = ElasticIpPoolService(
     keyValStoreProxy=KeyValStoreProxy(baseUrlStr="https://api.keyval.org"),
@@ -260,7 +260,7 @@ From a repository checkout, the live provider flow is available through the
 app entry point:
 
 ```bash
-DEBUGGING=true LOGGER=info python3 app/key_value_proxy_app.py
+DEBUGGING=true LOGGER=info python3 -m n_proxy.app.key_value_proxy_app
 ```
 
 The app uses ProxyScrape and the configured health-check URL. KeyVal cache reads
@@ -484,10 +484,10 @@ proxy, and its counter.
 The verbose service supports two log levels:
 
 ```bash
-DEBUGGING=false python3 app/key_value_proxy_app.py
-DEBUGGING=true python3 app/key_value_proxy_app.py
-LOGGER=INFO python3 app/key_value_proxy_app.py
-LOGGER=DEBUG python3 app/key_value_proxy_app.py
+DEBUGGING=false python3 -m n_proxy.app.key_value_proxy_app
+DEBUGGING=true python3 -m n_proxy.app.key_value_proxy_app
+LOGGER=INFO python3 -m n_proxy.app.key_value_proxy_app
+LOGGER=DEBUG python3 -m n_proxy.app.key_value_proxy_app
 ```
 
 `DEBUGGING=false` or `LOGGER=INFO` prints the selected proxy, the validated
@@ -551,12 +551,14 @@ Layer responsibilities:
 Current structure:
 
 ```text
-core/
-  constant/
-  helper/
-  proxy/
-  service/
-  repo/
+n_proxy/
+  app/
+  core/
+    constant/
+    helper/
+    proxy/
+    service/
+    repo/
 
 test/
   constant/
@@ -573,7 +575,7 @@ skill/
 
 ## Proxy Contract
 
-All external web API calls must go through `core/proxy/`.
+All external web API calls must go through `n_proxy/core/proxy/`.
 
 Each proxy implementation has matching safe raw examples:
 

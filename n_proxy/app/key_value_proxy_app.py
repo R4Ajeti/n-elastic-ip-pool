@@ -1,4 +1,4 @@
-from core.constant.elastic_ip_pool_constant import (
+from n_proxy.core.constant.elastic_ip_pool_constant import (
     KEY_VAL_AUTH_TOKEN_ENV_NAME_STR,
     KEY_VAL_BASE_URL_ENV_NAME_STR,
     KEY_VAL_DUMMY_PROXY_KEY_STR,
@@ -8,10 +8,10 @@ from core.constant.elastic_ip_pool_constant import (
     PROXY_TEST_TARGET_URL_ENV_NAME_STR,
     PROXY_TEST_TARGET_URL_STR,
 )
-from core.helper.env_value_helper import getEnvIntValue, getEnvValue
-from core.proxy.elastic_ip_health_check_proxy import ElasticIpHealthCheckProxy
-from core.proxy.key_val_store_proxy import KeyValStoreProxy
-from core.service.verbose_elastic_ip_pool_service import VerboseElasticIpPoolService
+from n_proxy.core.helper.env_value_helper import getEnvIntValue, getEnvValue
+from n_proxy.core.proxy.elastic_ip_health_check_proxy import ElasticIpHealthCheckProxy
+from n_proxy.core.proxy.key_val_store_proxy import KeyValStoreProxy
+from n_proxy.core.service.verbose_elastic_ip_pool_service import VerboseElasticIpPoolService
 
 
 def buildVerboseElasticIpPoolService(

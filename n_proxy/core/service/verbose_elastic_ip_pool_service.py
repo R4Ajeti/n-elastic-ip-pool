@@ -2,7 +2,7 @@ import json
 
 from n_log_forge import getLogger
 
-from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
+from n_proxy.core.constant.elastic_ip_pool_constant import (
     CORE_LOGGER_NAME_STR,
     DEFAULT_LOGGER_LEVEL_STR,
     DEFAULT_PROXY_CANDIDATE_LIMIT_INT,
@@ -23,25 +23,28 @@ from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
     PROXY_MAX_TIMING_MILLISECOND_INT,
     PROXY_VALIDATION_SUCCESS_COUNT_INT,
 )
-from n_elastic_ip_pool.helper.logger_level_helper import (
+from n_proxy.core.helper.logger_level_helper import (
     configureLoggingFromEnv,
     getLoggerLevelNameFromEnv,
 )
-from n_elastic_ip_pool.helper.sensitive_value_redaction_helper import (
+from n_proxy.core.helper.sensitive_value_redaction_helper import (
     formatNetworkLocationForLog,
     redactUrlPathValue,
 )
-from n_elastic_ip_pool.proxy.elastic_ip_health_check_proxy import ElasticIpHealthCheckProxy
-from n_elastic_ip_pool.proxy.geonode_free_proxy_list_proxy import GeonodeFreeProxyListProxy
-from n_elastic_ip_pool.proxy.key_val_store_proxy import KeyValStoreProxy
-from n_elastic_ip_pool.proxy.proxy_scrape_proxy import ProxyScrapeProxy
-from n_elastic_ip_pool.repo.firebase_proxy_usage_history_repo import (
+from n_proxy.core.proxy.elastic_ip_health_check_proxy import ElasticIpHealthCheckProxy
+from n_proxy.core.proxy.geonode_free_proxy_list_proxy import GeonodeFreeProxyListProxy
+from n_proxy.core.proxy.key_val_store_proxy import KeyValStoreProxy
+from n_proxy.core.proxy.proxy_scrape_proxy import ProxyScrapeProxy
+from n_proxy.core.repo.firebase_proxy_usage_history_repo import (
     FirebaseProxyUsageHistoryRepo,
 )
-from n_elastic_ip_pool.service.elastic_ip_pool_service import ElasticIpPoolService
+from n_proxy.core.service.elastic_ip_pool_service import ElasticIpPoolService
 
 
-logger = getLogger(f"{CORE_LOGGER_NAME_STR}.{__name__}")
+# Preserve existing logger selectors when the package moves.
+logger = getLogger(
+    f"{CORE_LOGGER_NAME_STR}.n_elastic_ip_pool.service.verbose_elastic_ip_pool_service"
+)
 
 
 class VerboseElasticIpPoolService(ElasticIpPoolService):

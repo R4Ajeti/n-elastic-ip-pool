@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from n_elastic_ip_pool.proxy.geonode_free_proxy_list_proxy import (
+from n_proxy.core.proxy.geonode_free_proxy_list_proxy import (
     GeonodeFreeProxyListProxy,
     GeonodeFreeProxyListProxyError,
 )
@@ -158,7 +158,7 @@ class GeonodeFreeProxyListProxyTest(unittest.TestCase):
         )
 
         with patch(
-            "n_elastic_ip_pool.proxy.geonode_free_proxy_list_proxy.urlopen",
+            "n_proxy.core.proxy.geonode_free_proxy_list_proxy.urlopen",
             side_effect=httpError,
         ):
             with self.assertRaises(GeonodeFreeProxyListProxyError):
@@ -179,7 +179,7 @@ class GeonodeFreeProxyListProxyTest(unittest.TestCase):
         )
 
         with patch(
-            "n_elastic_ip_pool.proxy.geonode_free_proxy_list_proxy.urlopen",
+            "n_proxy.core.proxy.geonode_free_proxy_list_proxy.urlopen",
             return_value=FakeHttpResponse(responseTextStr, 200),
         ) as urlopenMock:
             resultDict = GeonodeFreeProxyListProxy(

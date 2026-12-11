@@ -6,15 +6,15 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import unquote, urlsplit
 
-from app.key_value_proxy_app import buildVerboseElasticIpPoolService
-from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
+from n_proxy.app.key_value_proxy_app import buildVerboseElasticIpPoolService
+from n_proxy.core.constant.elastic_ip_pool_constant import (
     DEFAULT_KEY_VAL_PROXY_TRANSLATION_COUNT_KEY_STR,
 )
-from n_elastic_ip_pool.helper.string_hash_helper import hashStringValue
-from n_elastic_ip_pool.proxy.key_val_store_proxy import KeyValStoreProxyError
-from n_elastic_ip_pool.proxy.key_val_store_proxy import KeyValStoreProxy
-from n_elastic_ip_pool.service.elastic_ip_pool_service import ElasticIpPoolService
-from n_elastic_ip_pool.service.verbose_elastic_ip_pool_service import VerboseElasticIpPoolService
+from n_proxy.core.helper.string_hash_helper import hashStringValue
+from n_proxy.core.proxy.key_val_store_proxy import KeyValStoreProxyError
+from n_proxy.core.proxy.key_val_store_proxy import KeyValStoreProxy
+from n_proxy.core.service.elastic_ip_pool_service import ElasticIpPoolService
+from n_proxy.core.service.verbose_elastic_ip_pool_service import VerboseElasticIpPoolService
 from test.service.test_elastic_ip_pool_service import (
     FakeElasticIpHealthCheckProxy,
     FakeGeonodeFreeProxyListProxy,

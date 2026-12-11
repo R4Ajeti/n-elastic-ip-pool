@@ -4,12 +4,12 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
+from n_proxy.core.constant.elastic_ip_pool_constant import (
     DEFAULT_TIMEOUT_SECOND_INT,
     KEY_VAL_API_BASE_URL_STR,
     KEY_VAL_USER_AGENT_STR,
 )
-from n_elastic_ip_pool.proxy.key_val_store_proxy import KeyValStoreProxy, KeyValStoreProxyError
+from n_proxy.core.proxy.key_val_store_proxy import KeyValStoreProxy, KeyValStoreProxyError
 
 
 class FakeHttpResponse:
@@ -37,7 +37,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
             '{"status":"SUCCESS","key":"safe-key","val":null}',
         ):
             with self.subTest(response=responseTextStr), patch(
-                "n_elastic_ip_pool.proxy.key_val_store_proxy.urlopen",
+                "n_proxy.core.proxy.key_val_store_proxy.urlopen",
                 return_value=FakeHttpResponse(responseTextStr),
             ):
                 self.assertEqual(KeyValStoreProxy().getValue("safe-key"), {
@@ -46,7 +46,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
 
     def testProviderErrorIsNotReportedAsMissing(self) -> None:
         with patch(
-            "n_elastic_ip_pool.proxy.key_val_store_proxy.urlopen",
+            "n_proxy.core.proxy.key_val_store_proxy.urlopen",
             return_value=FakeHttpResponse('{"status":"AUTH-ERROR","val":null}'),
         ):
             with self.assertRaises(KeyValStoreProxyError):
@@ -59,7 +59,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
                 json.dumps({"status": "SUCCESS", "val": countInt}),
             ):
                 with self.subTest(countInt=countInt, responseTextStr=responseTextStr), patch(
-                    "n_elastic_ip_pool.proxy.key_val_store_proxy.urlopen",
+                    "n_proxy.core.proxy.key_val_store_proxy.urlopen",
                     return_value=FakeHttpResponse(responseTextStr),
                 ) as urlopenMock:
                     proxy = KeyValStoreProxy()
@@ -76,7 +76,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
 
     def testGetValueReturnsNormalizedExistingValue(self) -> None:
         with patch(
-            "n_elastic_ip_pool.proxy.key_val_store_proxy.urlopen",
+            "n_proxy.core.proxy.key_val_store_proxy.urlopen",
             return_value=FakeHttpResponse(
                 '{"status":"SUCCESS","key":"sample-key","val":"stored-hash"}',
             ),
@@ -114,7 +114,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
         )
 
         with patch(
-            "n_elastic_ip_pool.proxy.key_val_store_proxy.urlopen",
+            "n_proxy.core.proxy.key_val_store_proxy.urlopen",
             side_effect=notFoundError,
         ):
             resultDict = KeyValStoreProxy().getValue("missing-key")
@@ -132,7 +132,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
 
     def testPrivateProviderAddsBearerAuthorizationHeader(self) -> None:
         with patch(
-            "n_elastic_ip_pool.proxy.key_val_store_proxy.urlopen",
+            "n_proxy.core.proxy.key_val_store_proxy.urlopen",
             return_value=FakeHttpResponse('{"status":"SUCCESS","val":"stored"}'),
         ) as urlopenMock:
             KeyValStoreProxy(
@@ -146,7 +146,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
 
     def testPublicProviderOmitsAuthorizationHeader(self) -> None:
         with patch(
-            "n_elastic_ip_pool.proxy.key_val_store_proxy.urlopen",
+            "n_proxy.core.proxy.key_val_store_proxy.urlopen",
             return_value=FakeHttpResponse('{"status":"SUCCESS","val":"stored"}'),
         ) as urlopenMock:
             KeyValStoreProxy().getValue("sample-key")
@@ -156,7 +156,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
 
     def testSetValueReturnsNormalizedStoredValue(self) -> None:
         with patch(
-            "n_elastic_ip_pool.proxy.key_val_store_proxy.urlopen",
+            "n_proxy.core.proxy.key_val_store_proxy.urlopen",
             return_value=FakeHttpResponse(
                 '{"status":"SUCCESS","key":"sample-key","val":"stored-hash"}',
             ),
@@ -183,7 +183,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
 
     def testSetValueMarksProviderFailureAsNotStored(self) -> None:
         with patch(
-            "n_elastic_ip_pool.proxy.key_val_store_proxy.urlopen",
+            "n_proxy.core.proxy.key_val_store_proxy.urlopen",
             return_value=FakeHttpResponse(
                 '{"status":"-KEY-OR-VALUE-TOO-LONG-"}',
             ),

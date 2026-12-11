@@ -1,12 +1,12 @@
 import unittest
 from unittest.mock import patch
 
-from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
+from n_proxy.core.constant.elastic_ip_pool_constant import (
     DEBUGGING_ENV_NAME_STR,
     LOGGER_LEVEL_ENV_NAME_STR,
 )
-from n_elastic_ip_pool.helper.string_hash_helper import hashStringValue
-from n_elastic_ip_pool.service.verbose_elastic_ip_pool_service import VerboseElasticIpPoolService
+from n_proxy.core.helper.string_hash_helper import hashStringValue
+from n_proxy.core.service.verbose_elastic_ip_pool_service import VerboseElasticIpPoolService
 from test.log_capture_helper import capturePackageLogs
 
 

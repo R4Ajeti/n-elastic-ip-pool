@@ -2,7 +2,7 @@ import os
 
 from n_log_forge import configure, setPackageLevel
 
-from n_elastic_ip_pool.helper.env_value_helper import getDotEnvValue
+from n_proxy.core.helper.env_value_helper import getDotEnvValue
 
 
 def getLoggerLevelNameFromEnv(

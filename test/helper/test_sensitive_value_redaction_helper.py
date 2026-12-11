@@ -1,6 +1,6 @@
 import unittest
 
-from n_elastic_ip_pool.helper.sensitive_value_redaction_helper import (
+from n_proxy.core.helper.sensitive_value_redaction_helper import (
     formatNetworkLocationForLog,
     redactNetworkLocationValue,
     redactUrlPathValue,

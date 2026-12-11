@@ -2,7 +2,7 @@ import base64
 import json
 import unittest
 
-from n_elastic_ip_pool.helper.base64_json_helper import (
+from n_proxy.core.helper.base64_json_helper import (
     decodeBase64JsonObject,
     decodeBase64JsonValue,
     parseJsonValue,

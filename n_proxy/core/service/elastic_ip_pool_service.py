@@ -2,7 +2,7 @@ import json
 import random
 from json import JSONDecodeError
 
-from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
+from n_proxy.core.constant.elastic_ip_pool_constant import (
     DEFAULT_PROXY_CANDIDATE_LIMIT_INT,
     DEFAULT_PROXY_RELEASE_CHANNEL_STR,
     DEFAULT_PROXY_RESULT_COUNT_INT,
@@ -29,18 +29,18 @@ from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
     PROXY_MAX_TIMING_MILLISECOND_INT,
     PROXY_VALIDATION_SUCCESS_COUNT_INT,
 )
-from n_elastic_ip_pool.helper.proxy_address_format_helper import normalizeProxyAddress
-from n_elastic_ip_pool.helper.env_value_helper import getEnvIntValue, getEnvValue
-from n_elastic_ip_pool.helper.string_hash_helper import hashStringValue
-from n_elastic_ip_pool.proxy.elastic_ip_health_check_proxy import ElasticIpHealthCheckProxy
-from n_elastic_ip_pool.proxy.geonode_free_proxy_list_proxy import (
+from n_proxy.core.helper.proxy_address_format_helper import normalizeProxyAddress
+from n_proxy.core.helper.env_value_helper import getEnvIntValue, getEnvValue
+from n_proxy.core.helper.string_hash_helper import hashStringValue
+from n_proxy.core.proxy.elastic_ip_health_check_proxy import ElasticIpHealthCheckProxy
+from n_proxy.core.proxy.geonode_free_proxy_list_proxy import (
     GeonodeFreeProxyListProxy,
     GeonodeFreeProxyListProxyError,
 )
-from n_elastic_ip_pool.proxy.key_val_store_proxy import KeyValStoreProxy, KeyValStoreProxyError
-from n_elastic_ip_pool.proxy.proxy_scrape_proxy import ProxyScrapeProxy, ProxyScrapeProxyError
-from n_elastic_ip_pool.repo.elastic_ip_pool_repo import ElasticIpPoolRepo
-from n_elastic_ip_pool.repo.firebase_proxy_usage_history_repo import (
+from n_proxy.core.proxy.key_val_store_proxy import KeyValStoreProxy, KeyValStoreProxyError
+from n_proxy.core.proxy.proxy_scrape_proxy import ProxyScrapeProxy, ProxyScrapeProxyError
+from n_proxy.core.repo.elastic_ip_pool_repo import ElasticIpPoolRepo
+from n_proxy.core.repo.firebase_proxy_usage_history_repo import (
     FirebaseProxyUsageHistoryRepo,
 )
 

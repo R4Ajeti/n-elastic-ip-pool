@@ -3,7 +3,7 @@ import os
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 
-from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
+from n_proxy.core.constant.elastic_ip_pool_constant import (
     DEFAULT_FIREBASE_COLLECTION_NAME_STR,
     DEFAULT_FIREBASE_USAGE_HISTORY_PATH_STR,
     FIREBASE_DATABASE_TYPE_ENV_NAME_STR,
@@ -13,8 +13,8 @@ from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
     FIREBASE_REALTIME_DATABASE_KEY_BASE64_ENV_NAME_STR,
     FIREBASE_REALTIME_DATABASE_URL_ENV_NAME_STR,
 )
-from n_elastic_ip_pool.helper.base64_json_helper import decodeBase64JsonObject
-from n_elastic_ip_pool.helper.string_hash_helper import hashStringValue
+from n_proxy.core.helper.base64_json_helper import decodeBase64JsonObject
+from n_proxy.core.helper.string_hash_helper import hashStringValue
 
 
 class FirebaseProxyUsageHistoryRepo:

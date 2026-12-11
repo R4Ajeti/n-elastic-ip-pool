@@ -2,7 +2,7 @@
 
 ## Project
 
-Project name: `n_elastic_ip_pool`
+Import package: `n_proxy`
 
 This is a low-level Python project for managing an Elastic IP / IP pool system and returning only validated, working proxy/IP resources.
 
@@ -45,12 +45,14 @@ The constant layer contains application constants only.
 Required folders:
 
 ```text
-core/
-  constant/
-  helper/
-  proxy/
-  service/
-  repo/
+n_proxy/
+  app/
+  core/
+    constant/
+    helper/
+    proxy/
+    service/
+    repo/
 
 test/
   constant/
@@ -125,7 +127,7 @@ Rules:
 Example:
 
 ```text
-core/constant/elastic_ip_pool_constant.py
+n_proxy/core/constant/elastic_ip_pool_constant.py
 ```
 
 ### helper
@@ -143,7 +145,7 @@ Rules:
 Example:
 
 ```text
-core/helper/ip_address_format_helper.py
+n_proxy/core/helper/ip_address_format_helper.py
 ```
 
 ### proxy
@@ -177,7 +179,7 @@ Rules:
 Example:
 
 ```text
-core/proxy/elastic_ip_health_check_proxy.py
+n_proxy/core/proxy/elastic_ip_health_check_proxy.py
 ```
 
 Good proxy names:
@@ -230,7 +232,7 @@ Rules:
 Example:
 
 ```text
-core/service/elastic_ip_pool_service.py
+n_proxy/core/service/elastic_ip_pool_service.py
 ```
 
 ### repo
@@ -249,12 +251,12 @@ Rules:
 Example:
 
 ```text
-core/repo/elastic_ip_pool_repo.py
+n_proxy/core/repo/elastic_ip_pool_repo.py
 ```
 
 ## External API Proxy Rule
 
-All external web API calls must be implemented inside the `core/proxy/` layer.
+All external web API calls must be implemented inside the `n_proxy/core/proxy/` layer.
 
 Services must not use raw HTTP libraries, SDK clients, or direct external API calls.
 
@@ -263,7 +265,7 @@ This applies to every external API, including simple services such as KeyVal-sty
 For a KeyVal-style external API, use a descriptive proxy name such as:
 
 ```text
-core/proxy/key_val_store_proxy.py
+n_proxy/core/proxy/key_val_store_proxy.py
 ```
 
 The service should call clean domain methods exposed by the proxy.
@@ -306,7 +308,7 @@ raw/
 For example, this proxy:
 
 ```text
-core/proxy/elastic_ip_health_check_proxy.py
+n_proxy/core/proxy/elastic_ip_health_check_proxy.py
 ```
 
 Must have this raw example structure:
@@ -324,7 +326,7 @@ raw/
 For a KeyVal-style proxy:
 
 ```text
-core/proxy/key_val_store_proxy.py
+n_proxy/core/proxy/key_val_store_proxy.py
 ```
 
 The matching raw example structure must be:
@@ -433,18 +435,20 @@ Do not implement real Elastic IP validation, proxy validation, cloud integration
 Expected first structure:
 
 ```text
-core/
-  constant/
-    elastic_ip_pool_constant.py
-  helper/
-    ip_address_format_helper.py
-  proxy/
-    elastic_ip_health_check_proxy.py
-    key_val_store_proxy.py
-  service/
-    elastic_ip_pool_service.py
-  repo/
-    elastic_ip_pool_repo.py
+n_proxy/
+  app/
+  core/
+    constant/
+      elastic_ip_pool_constant.py
+    helper/
+      ip_address_format_helper.py
+    proxy/
+      elastic_ip_health_check_proxy.py
+      key_val_store_proxy.py
+    service/
+      elastic_ip_pool_service.py
+    repo/
+      elastic_ip_pool_repo.py
 
 test/
   constant/

@@ -5,7 +5,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
+from n_proxy.core.constant.elastic_ip_pool_constant import (
     DEFAULT_TIMEOUT_SECOND_INT,
     GEONODE_FREE_PROXY_LIST_ANONYMITY_LEVEL_STR,
     GEONODE_FREE_PROXY_LIST_API_BASE_URL_STR,
@@ -17,7 +17,7 @@ from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
     GEONODE_FREE_PROXY_LIST_SORT_TYPE_STR,
     PROXY_TEST_USER_AGENT_STR,
 )
-from n_elastic_ip_pool.helper.proxy_address_format_helper import normalizeProxyAddress
+from n_proxy.core.helper.proxy_address_format_helper import normalizeProxyAddress
 
 
 class GeonodeFreeProxyListProxyError(RuntimeError):

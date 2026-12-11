@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
+from n_proxy.core.constant.elastic_ip_pool_constant import (
     KEY_VAL_DUMMY_PROXY_KEY_STR,
     KEY_VAL_MAX_VALUE_LENGTH_INT,
     MAX_PROXY_USAGE_COUNT_INT,
@@ -10,15 +10,15 @@ from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
     PROXY_SOURCE_PROXYSCRAPE_DISCOVERED_PROXY_STR,
     PROXY_SELECTION_MODE_RANDOM_STR,
 )
-from n_elastic_ip_pool.helper.string_hash_helper import hashStringValue
-from n_elastic_ip_pool.proxy.elastic_ip_health_check_proxy import ElasticIpHealthCheckProxy
-from n_elastic_ip_pool.proxy.geonode_free_proxy_list_proxy import (
+from n_proxy.core.helper.string_hash_helper import hashStringValue
+from n_proxy.core.proxy.elastic_ip_health_check_proxy import ElasticIpHealthCheckProxy
+from n_proxy.core.proxy.geonode_free_proxy_list_proxy import (
     GeonodeFreeProxyListProxyError,
 )
-from n_elastic_ip_pool.proxy.key_val_store_proxy import KeyValStoreProxy, KeyValStoreProxyError
-from n_elastic_ip_pool.proxy.proxy_scrape_proxy import ProxyScrapeProxyError
-from n_elastic_ip_pool.repo.elastic_ip_pool_repo import ElasticIpPoolRepo
-from n_elastic_ip_pool.service.elastic_ip_pool_service import ElasticIpPoolService
+from n_proxy.core.proxy.key_val_store_proxy import KeyValStoreProxy, KeyValStoreProxyError
+from n_proxy.core.proxy.proxy_scrape_proxy import ProxyScrapeProxyError
+from n_proxy.core.repo.elastic_ip_pool_repo import ElasticIpPoolRepo
+from n_proxy.core.service.elastic_ip_pool_service import ElasticIpPoolService
 
 
 def buildTestResult(

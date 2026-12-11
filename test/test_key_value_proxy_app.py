@@ -2,8 +2,8 @@ import os
 import unittest
 from unittest.mock import patch
 
-from app.key_value_proxy_app import buildVerboseElasticIpPoolService, main
-from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
+from n_proxy.app.key_value_proxy_app import buildVerboseElasticIpPoolService, main
+from n_proxy.core.constant.elastic_ip_pool_constant import (
     KEY_VAL_AUTH_TOKEN_ENV_NAME_STR,
     KEY_VAL_BASE_URL_ENV_NAME_STR,
     KEY_VAL_STORE_PROXY_ENV_NAME_STR,
@@ -14,7 +14,7 @@ from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
 
 class KeyValueProxyAppTest(unittest.TestCase):
     def testMainUsesServiceLoggerWithoutDuplicateUnprefixedPrints(self) -> None:
-        with patch("app.key_value_proxy_app.buildVerboseElasticIpPoolService") as buildMock:
+        with patch("n_proxy.app.key_value_proxy_app.buildVerboseElasticIpPoolService") as buildMock:
             with patch("builtins.print") as printMock:
                 main()
         buildMock.return_value.run.assert_called_once_with()

@@ -2,7 +2,7 @@ import logging
 from contextlib import contextmanager
 from unittest.mock import call
 
-from n_elastic_ip_pool.constant.elastic_ip_pool_constant import CORE_LOGGER_NAME_STR
+from n_proxy.core.constant.elastic_ip_pool_constant import CORE_LOGGER_NAME_STR
 
 
 class _RecordCollector(logging.Handler):

@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from n_elastic_ip_pool.constant.elastic_ip_pool_constant import KEY_VAL_STORE_PROXY_ENV_NAME_STR
-from n_elastic_ip_pool.helper.env_value_helper import getEnvIntValue, getEnvValue
+from n_proxy.core.constant.elastic_ip_pool_constant import KEY_VAL_STORE_PROXY_ENV_NAME_STR
+from n_proxy.core.helper.env_value_helper import getEnvIntValue, getEnvValue
 
 
 class EnvValueHelperTest(unittest.TestCase):

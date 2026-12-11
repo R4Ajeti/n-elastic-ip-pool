@@ -2,7 +2,7 @@ import base64
 import json
 import unittest
 
-from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
+from n_proxy.core.constant.elastic_ip_pool_constant import (
     FIREBASE_DATABASE_TYPE_ENV_NAME_STR,
     FIREBASE_DATABASE_TYPE_FIRESTORE_STR,
     FIREBASE_DATABASE_TYPE_REALTIME_DATABASE_STR,
@@ -10,7 +10,7 @@ from n_elastic_ip_pool.constant.elastic_ip_pool_constant import (
     FIREBASE_REALTIME_DATABASE_KEY_BASE64_ENV_NAME_STR,
     FIREBASE_REALTIME_DATABASE_URL_ENV_NAME_STR,
 )
-from n_elastic_ip_pool.repo.firebase_proxy_usage_history_repo import (
+from n_proxy.core.repo.firebase_proxy_usage_history_repo import (
     FirebaseProxyUsageHistoryRepo,
 )
 
