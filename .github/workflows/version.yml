@@ -1,0 +1,41 @@
+name: Version
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: version-main
+  cancel-in-progress: false
+
+jobs:
+  bump-patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Commits pushed with the workflow token do not start another run.
+      - name: Commit the next patch version
+        env:
+          BASE_REVISION: ${{ github.event.before }}
+        run: |
+          version="$(python3 tool/bump_patch_version.py --base-revision "$BASE_REVISION")"
+          if [ -z "$version" ]; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Bump version to $version" -- pyproject.toml README.md
+          if git push origin HEAD:main; then
+            exit 0
+          fi
+          git fetch origin main
+          if [ "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA" ]; then
+            echo "::error::Could not push version $version to main."
+            exit 1
+          fi
+          echo "::notice::main moved on; the run for the newer push sets the version."

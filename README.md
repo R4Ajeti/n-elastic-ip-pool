@@ -619,6 +619,24 @@ When contributing, keep these project rules intact:
 - Do not commit `.env` files, credentials, tokens, cookies, private keys,
   private IPs, or production request dumps.
 
+## Versions
+
+A push to `main` that does not change the version gets a follow-up
+`Bump version to X.Y.Z` commit from `.github/workflows/version.yml`. It raises
+the patch number in `pyproject.toml` and in this README. Run `git pull` before
+your next commit to pick it up.
+
+To choose the version yourself, change both files in your push; the workflow then
+adds nothing. To prepare the same patch bump locally, run this on `main` before
+you commit:
+
+```bash
+git fetch origin && python3 tool/bump_patch_version.py
+```
+
+The workflow fails, without changing anything, when the version goes back or is
+not `MAJOR.MINOR.PATCH`. Set the next version by hand in that case.
+
 ## License
 
 MIT
