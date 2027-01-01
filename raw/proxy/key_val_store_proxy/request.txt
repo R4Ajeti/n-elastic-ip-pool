@@ -13,17 +13,17 @@ This request documents the KeyValStoreProxy calls used by the service layer. The
 Subtitle translation counter (same GET methods and headers, no new endpoint):
 - GET https://api.keyval.org/get/{COUNTER_KEY}
 - GET https://api.keyval.org/set/{COUNTER_KEY}/1
-- GET https://api.keyval.org/set/{COUNTER_KEY}/-5
+- GET https://api.keyval.org/set/{COUNTER_KEY}/-3
 - GET https://api.keyval.org/set/{COUNTER_KEY}/0 (reset after successful fresh discovery)
-COUNTER_KEY is the hash of the JSON array [counter namespace, pool namespace, normalized proxy address].
-KEY_VAL_PROXY_TRANSLATION_COUNT_KEY defaults to n-elastic-ip-pool-proxy-translation-count.
+COUNTER_KEY is the SHA-256 hash of the fixed variable name keyValProxyTranslationCountKeyStr. All proxies, pools, and namespaces in one KeyVal database share it.
+KEY_VAL_PROXY_TRANSLATION_COUNT_KEY is still accepted but no longer changes the key.
 Counter values are signed decimal text, not proxy lists. A missing key starts at zero.
 The service increments after successful subtitle translation and decrements only on a reported proxy-caused failure.
-Successful fresh discovery resets each returned working proxy counter to 0; cache checks and unsuccessful searches do not reset counters.
-PROXY_TRANSLATION_MAX_USE_COUNT defaults to 50; PROXY_TRANSLATION_MIN_HEALTH_COUNT defaults to -5.
+Successful fresh discovery resets the shared counter to 0 once; cache checks and unsuccessful searches do not reset it.
+PROXY_TRANSLATION_MAX_USE_COUNT defaults to 50; PROXY_TRANSLATION_MIN_HEALTH_COUNT defaults to -3.
 Limit evaluation and rediscovery are service responsibilities, not KeyValStoreProxy behavior.
-These examples use the default pool namespace and proxy-one.example.net:8080.
-Read/modify/write is not atomic; use a single writer for each counter namespace/pool.
+These examples use the default cache key source and proxy-one.example.net:8080.
+Read/modify/write is not atomic; use a single writer for each KeyVal database.
 
 Missing/null counter initialization:
 - GET https://api.keyval.org/get/{COUNTER_KEY}
@@ -31,5 +31,5 @@ Missing/null counter initialization:
 - A successful response with "val":null is also normalized as exists=false, value=null.
 - Other provider error statuses raise KeyValStoreProxyError; they must not trigger zero initialization.
 - After selecting a working cached proxy, the service stores 0 only for an absent/null counter when writes are enabled, then reads the same key back.
-- Existing numeric values, including 0 and negative values, are preserved on cache selection.
+- Existing numeric values, including 0 and negative values, are preserved on cache selection. They are read once per cache lookup; only an absent counter is read again right before it is created.
 - The service logs a verified KeyVal read only when that read succeeds; an acknowledged write alone is not read-back verification.

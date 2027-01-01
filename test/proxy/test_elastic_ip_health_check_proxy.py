@@ -1,8 +1,22 @@
+import io
+import socket
+import tempfile
+import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from n_proxy.core.constant.elastic_ip_pool_constant import PROXY_MAX_TIMING_MILLISECOND_INT
 from n_proxy.core.proxy.elastic_ip_health_check_proxy import ElasticIpHealthCheckProxy
+from test.local_server_helper import (
+    answerSlowly,
+    answerWithOk,
+    buildTlsContextPair,
+    readHeadByte,
+    runLocalServer,
+    tunnelToPort,
+)
 
 
 class FakeHttpResponse:
@@ -92,6 +106,114 @@ class ElasticIpHealthCheckProxyTest(unittest.TestCase):
         self.assertFalse(resultDict["isWorking"])
         self.assertEqual(resultDict["error"], "invalid_proxy_format")
         openerMock.assert_not_called()
+
+
+    def testHttpErrorReportsTheStatusAndClosesTheResponse(self) -> None:
+        bodyFile = io.BytesIO(b"denied")
+        fakeOpener = FakeOpener(
+            error=HTTPError("https://target.example.test", 403, "Forbidden", None, bodyFile),
+        )
+
+        with patch(
+            "n_proxy.core.proxy.elastic_ip_health_check_proxy.build_opener",
+            return_value=fakeOpener,
+        ):
+            resultDict = ElasticIpHealthCheckProxy().testProxy("proxy-one.example.net:8080")
+
+        self.assertFalse(resultDict["isWorking"])
+        self.assertEqual(resultDict["error"], "http_status_403")
+        self.assertEqual(resultDict["statusCode"], 403)
+        self.assertTrue(bodyFile.closed)
+
+    def testCertificatesAreLoadedOncePerInstance(self) -> None:
+        healthCheckProxy = ElasticIpHealthCheckProxy()
+
+        with (
+            patch(
+                "n_proxy.core.proxy.elastic_ip_health_check_proxy.build_opener",
+                return_value=FakeOpener(FakeHttpResponse(200)),
+            ),
+            patch(
+                "n_proxy.core.proxy.elastic_ip_health_check_proxy.ssl.create_default_context",
+            ) as createContextMock,
+        ):
+            for _ in range(3):
+                healthCheckProxy.testProxy("proxy-one.example.net:8080")
+
+        createContextMock.assert_called_once_with()
+
+    def testHttpTargetIsRequestedThroughTheCandidate(self) -> None:
+        requestHeadList = []
+
+        def recordAndAnswer(connection) -> None:
+            requestHeadList.append(readHeadByte(connection))
+            connection.sendall(b"HTTP/1.1 204 No Content\r\n\r\n")
+
+        with runLocalServer(recordAndAnswer) as proxyPortInt:
+            resultDict = ElasticIpHealthCheckProxy(
+                targetUrlStr="http://target.example.test/ip",
+            ).testProxy(f"127.0.0.1:{proxyPortInt}")
+
+        self.assertTrue(resultDict["isWorking"])
+        self.assertEqual(resultDict["statusCode"], 204)
+        self.assertEqual(len(requestHeadList), 1)
+        self.assertTrue(
+            requestHeadList[0].startswith(b"GET http://target.example.test/ip HTTP/1.1\r\n"),
+        )
+
+    def testHttpsTargetIsReachedThroughTheCandidateTunnel(self) -> None:
+        with tempfile.TemporaryDirectory() as temporaryDirectoryStr:
+            contextPair = buildTlsContextPair(Path(temporaryDirectoryStr))
+        if contextPair is None:
+            self.skipTest("openssl is needed to create a test certificate")
+        serverContext, clientContext = contextPair
+
+        def answerOverTls(connection) -> None:
+            with serverContext.wrap_socket(connection, server_side=True) as tlsSocket:
+                answerWithOk(tlsSocket)
+
+        healthCheckProxy = ElasticIpHealthCheckProxy(targetUrlStr="https://localhost/ip")
+        healthCheckProxy.sslContext = clientContext
+        with (
+            runLocalServer(answerOverTls) as targetPortInt,
+            runLocalServer(tunnelToPort(targetPortInt)) as proxyPortInt,
+        ):
+            resultDict = healthCheckProxy.testProxy(f"127.0.0.1:{proxyPortInt}")
+
+        self.assertTrue(resultDict["isWorking"], resultDict)
+        self.assertEqual(resultDict["statusCode"], 200)
+
+    def testNoProxySettingsNeverBypassTheCandidate(self) -> None:
+        with socket.create_server(("127.0.0.1", 0)) as unusedServer:
+            closedPortInt = unusedServer.getsockname()[1]
+
+        with runLocalServer(answerWithOk) as targetPortInt:
+            healthCheckProxy = ElasticIpHealthCheckProxy(
+                targetUrlStr=f"http://127.0.0.1:{targetPortInt}/",
+            )
+            for noProxyStr in ("*", "127.0.0.1"):
+                with (
+                    self.subTest(noProxyStr=noProxyStr),
+                    patch.dict("os.environ", {"no_proxy": noProxyStr, "NO_PROXY": noProxyStr}),
+                ):
+                    resultDict = healthCheckProxy.testProxy(f"127.0.0.1:{closedPortInt}")
+                    self.assertFalse(resultDict["isWorking"])
+
+    def testTimeoutLimitsTheWholeCheckOfASlowlyAnsweringProxy(self) -> None:
+        healthCheckProxy = ElasticIpHealthCheckProxy(
+            targetUrlStr="http://target.example.test/",
+            timeoutMillisecondInt=200,
+        )
+
+        with runLocalServer(answerSlowly) as proxyPortInt:
+            startFloat = time.monotonic()
+            resultDict = healthCheckProxy.testProxy(f"127.0.0.1:{proxyPortInt}")
+            elapsedFloat = time.monotonic() - startFloat
+
+        self.assertFalse(resultDict["isWorking"])
+        self.assertEqual(resultDict["error"], "TimeoutError")
+        self.assertGreaterEqual(resultDict["timingMs"], 180)
+        self.assertLess(elapsedFloat, 1.2)
 
 
 if __name__ == "__main__":

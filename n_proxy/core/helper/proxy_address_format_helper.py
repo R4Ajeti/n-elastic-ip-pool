@@ -2,6 +2,7 @@ import re
 from urllib.parse import urlsplit
 
 _DOMAIN_LABEL_PATTERN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
+_PORT_PATTERN = re.compile(r"[0-9]{1,5}")
 
 
 def normalizeProxyAddress(proxyAddressStr: str) -> str | None:
@@ -12,24 +13,27 @@ def normalizeProxyAddress(proxyAddressStr: str) -> str | None:
     cleanedProxyAddressStr = proxyAddressStr.strip()
     if not cleanedProxyAddressStr or any(char.isspace() for char in cleanedProxyAddressStr):
         return None
+    # isdigit() and lower() would otherwise let look-alikes such as a full-width 8 pass.
+    if not cleanedProxyAddressStr.isascii():
+        return None
 
-    parsedProxyAddress = urlsplit(cleanedProxyAddressStr)
     if "://" in cleanedProxyAddressStr:
+        try:
+            parsedProxyAddress = urlsplit(cleanedProxyAddressStr)
+            portInt = parsedProxyAddress.port
+        except ValueError:
+            return None
         if parsedProxyAddress.scheme not in {"http", "https"}:
             return None
         if parsedProxyAddress.username or parsedProxyAddress.password:
             return None
         hostStr = parsedProxyAddress.hostname
-        try:
-            portInt = parsedProxyAddress.port
-        except ValueError:
-            return None
     else:
         if cleanedProxyAddressStr.count(":") != 1:
             return None
         hostStr, portTextStr = cleanedProxyAddressStr.rsplit(":", 1)
         hostStr = hostStr.strip("[]")
-        if not portTextStr.isdigit():
+        if not _PORT_PATTERN.fullmatch(portTextStr):
             return None
         portInt = int(portTextStr)
 
@@ -59,7 +63,8 @@ def _isHostFormatValid(hostStr: str) -> bool:
         return True
 
     labelList = hostStr.rstrip(".").split(".")
-    if len(labelList) < 2:
+    # A host that ends in a number is an IPv4 address, and this one is not valid.
+    if len(labelList) < 2 or labelList[-1].isdigit():
         return False
 
     return all(_DOMAIN_LABEL_PATTERN.match(labelStr) for labelStr in labelList)

@@ -24,7 +24,7 @@ class FakeHttpResponse:
         return None
 
     def read(self) -> bytes:
-        return self.responseTextStr.encode("utf-8")
+        return self.responseTextStr.encode("utf-8", "surrogateescape")
 
     def getcode(self) -> int:
         return self.statusCodeInt
@@ -37,7 +37,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
             '{"status":"SUCCESS","key":"safe-key","val":null}',
         ):
             with self.subTest(response=responseTextStr), patch(
-                "n_proxy.core.proxy.key_val_store_proxy.urlopen",
+                "n_proxy.core.proxy.key_val_store_proxy.openHappyEyeballsUrl",
                 return_value=FakeHttpResponse(responseTextStr),
             ):
                 self.assertEqual(KeyValStoreProxy().getValue("safe-key"), {
@@ -46,7 +46,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
 
     def testProviderErrorIsNotReportedAsMissing(self) -> None:
         with patch(
-            "n_proxy.core.proxy.key_val_store_proxy.urlopen",
+            "n_proxy.core.proxy.key_val_store_proxy.openHappyEyeballsUrl",
             return_value=FakeHttpResponse('{"status":"AUTH-ERROR","val":null}'),
         ):
             with self.assertRaises(KeyValStoreProxyError):
@@ -59,7 +59,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
                 json.dumps({"status": "SUCCESS", "val": countInt}),
             ):
                 with self.subTest(countInt=countInt, responseTextStr=responseTextStr), patch(
-                    "n_proxy.core.proxy.key_val_store_proxy.urlopen",
+                    "n_proxy.core.proxy.key_val_store_proxy.openHappyEyeballsUrl",
                     return_value=FakeHttpResponse(responseTextStr),
                 ) as urlopenMock:
                     proxy = KeyValStoreProxy()
@@ -76,7 +76,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
 
     def testGetValueReturnsNormalizedExistingValue(self) -> None:
         with patch(
-            "n_proxy.core.proxy.key_val_store_proxy.urlopen",
+            "n_proxy.core.proxy.key_val_store_proxy.openHappyEyeballsUrl",
             return_value=FakeHttpResponse(
                 '{"status":"SUCCESS","key":"sample-key","val":"stored-hash"}',
             ),
@@ -114,7 +114,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
         )
 
         with patch(
-            "n_proxy.core.proxy.key_val_store_proxy.urlopen",
+            "n_proxy.core.proxy.key_val_store_proxy.openHappyEyeballsUrl",
             side_effect=notFoundError,
         ):
             resultDict = KeyValStoreProxy().getValue("missing-key")
@@ -132,7 +132,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
 
     def testPrivateProviderAddsBearerAuthorizationHeader(self) -> None:
         with patch(
-            "n_proxy.core.proxy.key_val_store_proxy.urlopen",
+            "n_proxy.core.proxy.key_val_store_proxy.openHappyEyeballsUrl",
             return_value=FakeHttpResponse('{"status":"SUCCESS","val":"stored"}'),
         ) as urlopenMock:
             KeyValStoreProxy(
@@ -146,7 +146,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
 
     def testPublicProviderOmitsAuthorizationHeader(self) -> None:
         with patch(
-            "n_proxy.core.proxy.key_val_store_proxy.urlopen",
+            "n_proxy.core.proxy.key_val_store_proxy.openHappyEyeballsUrl",
             return_value=FakeHttpResponse('{"status":"SUCCESS","val":"stored"}'),
         ) as urlopenMock:
             KeyValStoreProxy().getValue("sample-key")
@@ -156,7 +156,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
 
     def testSetValueReturnsNormalizedStoredValue(self) -> None:
         with patch(
-            "n_proxy.core.proxy.key_val_store_proxy.urlopen",
+            "n_proxy.core.proxy.key_val_store_proxy.openHappyEyeballsUrl",
             return_value=FakeHttpResponse(
                 '{"status":"SUCCESS","key":"sample-key","val":"stored-hash"}',
             ),
@@ -183,7 +183,7 @@ class KeyValStoreProxyTest(unittest.TestCase):
 
     def testSetValueMarksProviderFailureAsNotStored(self) -> None:
         with patch(
-            "n_proxy.core.proxy.key_val_store_proxy.urlopen",
+            "n_proxy.core.proxy.key_val_store_proxy.openHappyEyeballsUrl",
             return_value=FakeHttpResponse(
                 '{"status":"-KEY-OR-VALUE-TOO-LONG-"}',
             ),
@@ -211,6 +211,14 @@ class KeyValStoreProxyTest(unittest.TestCase):
             resultStr,
             f"{KEY_VAL_API_BASE_URL_STR}/set/sample-key/%5B%5D",
         )
+
+    def testBodyThatIsNotUtf8BecomesAProviderError(self) -> None:
+        with patch(
+            "n_proxy.core.proxy.key_val_store_proxy.openHappyEyeballsUrl",
+            return_value=FakeHttpResponse("\udcff"),
+        ):
+            with self.assertRaises(KeyValStoreProxyError):
+                KeyValStoreProxy().getValue("sample-key")
 
 
 if __name__ == "__main__":

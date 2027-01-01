@@ -1,7 +1,10 @@
 import unittest
 from unittest.mock import patch
 
-from n_proxy.core.proxy.proxy_scrape_proxy import ProxyScrapeProxy
+from n_proxy.core.proxy.proxy_scrape_proxy import (
+    ProxyScrapeProxy,
+    ProxyScrapeProxyError,
+)
 
 
 class FakeHttpResponse:
@@ -16,7 +19,7 @@ class FakeHttpResponse:
         return None
 
     def read(self) -> bytes:
-        return self.responseTextStr.encode("utf-8")
+        return self.responseTextStr.encode("utf-8", "surrogateescape")
 
     def getcode(self) -> int:
         return self.statusCodeInt
@@ -51,7 +54,7 @@ class ProxyScrapeProxyTest(unittest.TestCase):
 
     def testFetchProxyCandidateTextReturnsNormalizedData(self) -> None:
         with patch(
-            "n_proxy.core.proxy.proxy_scrape_proxy.urlopen",
+            "n_proxy.core.proxy.proxy_scrape_proxy.openHappyEyeballsUrl",
             return_value=FakeHttpResponse("proxy-one.example.net:8080\n", 200),
         ) as urlopenMock:
             resultDict = ProxyScrapeProxy(timeoutSecondInt=4).fetchProxyCandidateText()
@@ -61,6 +64,14 @@ class ProxyScrapeProxyTest(unittest.TestCase):
         self.assertEqual(urlopenMock.call_args.kwargs["timeout"], 4)
         self.assertEqual(resultDict["status_code"], 200)
         self.assertEqual(resultDict["proxy_candidate_text"], "proxy-one.example.net:8080\n")
+
+    def testBodyThatIsNotUtf8BecomesAProviderError(self) -> None:
+        with patch(
+            "n_proxy.core.proxy.proxy_scrape_proxy.openHappyEyeballsUrl",
+            return_value=FakeHttpResponse("\udcff"),
+        ):
+            with self.assertRaises(ProxyScrapeProxyError):
+                ProxyScrapeProxy().fetchProxyCandidateText()
 
 
 if __name__ == "__main__":

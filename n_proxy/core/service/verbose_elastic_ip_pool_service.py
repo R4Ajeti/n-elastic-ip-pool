@@ -22,6 +22,7 @@ from n_proxy.core.constant.elastic_ip_pool_constant import (
     MAX_PROXY_USAGE_COUNT_INT,
     PROXY_MAX_TIMING_MILLISECOND_INT,
     PROXY_VALIDATION_SUCCESS_COUNT_INT,
+    PROXY_VALIDATION_WORKER_COUNT_INT,
 )
 from n_proxy.core.helper.logger_level_helper import (
     configureLoggingFromEnv,
@@ -75,6 +76,7 @@ class VerboseElasticIpPoolService(ElasticIpPoolService):
         proxyTranslationMaxUseCountInt: int | None = None,
         proxyTranslationMinHealthCountInt: int | None = None,
         envFilePathStr: str = ".env",
+        proxyValidationWorkerCountInt: int = PROXY_VALIDATION_WORKER_COUNT_INT,
     ) -> None:
         self.finalValueStr: str | None = None
         self.rankedProxyList: list[str] | None = None
@@ -102,11 +104,13 @@ class VerboseElasticIpPoolService(ElasticIpPoolService):
             proxyTranslationMaxUseCountInt=proxyTranslationMaxUseCountInt,
             proxyTranslationMinHealthCountInt=proxyTranslationMinHealthCountInt,
             envFilePathStr=envFilePathStr,
+            proxyValidationWorkerCountInt=proxyValidationWorkerCountInt,
         )
         resolvedLoggerLevelStr = loggerLevelStr or getLoggerLevelNameFromEnv(
             LOGGER_LEVEL_ENV_NAME_STR,
             DEBUGGING_ENV_NAME_STR,
             DEFAULT_LOGGER_LEVEL_STR,
+            envFilePathStr,
         )
         self.loggerLevelStr = self.normalizeLoggerLevel(resolvedLoggerLevelStr)
         configureLoggingFromEnv(
@@ -143,6 +147,7 @@ class VerboseElasticIpPoolService(ElasticIpPoolService):
             "[run] validation:",
             f"passes={self.proxyValidationSuccessCountInt}",
             f"maxTimingMs={self.proxyMaxTimingMillisecondInt}",
+            f"workers={self.proxyValidationWorkerCountInt}",
         )
         self.logDebug(
             "[run] limits:",
@@ -230,11 +235,17 @@ class VerboseElasticIpPoolService(ElasticIpPoolService):
             storedBool,
         )
 
-    def logSelectedProxyTranslationCount(self, proxyStr: str) -> None:
+    def logSelectedProxyTranslationCount(
+        self,
+        proxyStr: str,
+        stateDict: dict | None = None,
+    ) -> None:
         if self.loggerLevelStr not in {LOGGER_LEVEL_INFO_STR, LOGGER_LEVEL_DEBUG_STR}:
             return
         self.logProxyTranslationCountState(
-            self.getProxyTranslationCountState(proxyStr), "read", proxyStr=proxyStr,
+            stateDict or self.getProxyTranslationCountState(proxyStr),
+            "read",
+            proxyStr=proxyStr,
         )
 
     def logProxyTranslationCountState(
@@ -270,7 +281,10 @@ class VerboseElasticIpPoolService(ElasticIpPoolService):
                 self.redactProxyValue(resultStr) if resultStr else "none",
             )
             if resultStr:
-                self.logSelectedProxyTranslationCount(resultStr)
+                self.logSelectedProxyTranslationCount(
+                    resultStr,
+                    self.selectedProxyTranslationCountStateDict,
+                )
             return resultStr
         finally:
             self.logInfo("[discovery] took", f"{timer.elapsedSeconds:.3f}", "seconds")
@@ -442,7 +456,10 @@ class VerboseElasticIpPoolService(ElasticIpPoolService):
             self.redactProxyListValue(self.rankedProxyList or []),
         )
         if resultStr:
-            self.logSelectedProxyTranslationCount(resultStr)
+            self.logSelectedProxyTranslationCount(
+                resultStr,
+                self.selectedProxyTranslationCountStateDict,
+            )
         return resultStr
 
     def update(self, valueStr: str) -> str:

@@ -1,5 +1,8 @@
 import json
 import random
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
+from itertools import islice
 from json import JSONDecodeError
 
 from n_proxy.core.constant.elastic_ip_pool_constant import (
@@ -28,6 +31,7 @@ from n_proxy.core.constant.elastic_ip_pool_constant import (
     PROXY_SELECTION_MODE_RANDOM_STR,
     PROXY_MAX_TIMING_MILLISECOND_INT,
     PROXY_VALIDATION_SUCCESS_COUNT_INT,
+    PROXY_VALIDATION_WORKER_COUNT_INT,
 )
 from n_proxy.core.helper.proxy_address_format_helper import normalizeProxyAddress
 from n_proxy.core.helper.env_value_helper import getEnvIntValue, getEnvValue
@@ -73,6 +77,7 @@ class ElasticIpPoolService:
         proxyTranslationMaxUseCountInt: int | None = None,
         proxyTranslationMinHealthCountInt: int | None = None,
         envFilePathStr: str = ".env",
+        proxyValidationWorkerCountInt: int = PROXY_VALIDATION_WORKER_COUNT_INT,
     ) -> None:
         self.elasticIpPoolRepo = elasticIpPoolRepo or ElasticIpPoolRepo()
         self.proxyUsageHistoryRepo = (
@@ -92,6 +97,10 @@ class ElasticIpPoolService:
         self.proxyValidationSuccessCountInt = max(
             1,
             int(proxyValidationSuccessCountInt or 1),
+        )
+        self.proxyValidationWorkerCountInt = max(
+            1,
+            int(proxyValidationWorkerCountInt or 1),
         )
         self.proxyMaxTimingMillisecondInt = max(
             1,
@@ -146,6 +155,7 @@ class ElasticIpPoolService:
             self.proxyTranslationMinHealthCountInt = DEFAULT_PROXY_TRANSLATION_MIN_HEALTH_COUNT_INT
         self.proxyTranslationCountByKeyDict: dict[str, int] = {}
         self.unsavedProxyTranslationKeySet: set[str] = set()
+        self.selectedProxyTranslationCountStateDict: dict | None = None
 
     def get(self) -> str | None:
         if self.useSavedProxyBool:
@@ -174,26 +184,26 @@ class ElasticIpPoolService:
         if not savedProxyList:
             return None
 
-        if self.isProxyTranslationLimitReached(
-            self.readProxyTranslationCountState(str(savedProxyList[0]["proxy"]))["count"],
-        ):
+        translationCountStateDict = self.readProxyTranslationCountState(
+            str(savedProxyList[0]["proxy"]),
+        )
+        if self.isProxyTranslationLimitReached(translationCountStateDict["count"]):
             return None
 
-        workingProxyList = []
-        for savedProxyDict in savedProxyList:
-            proxyStr = str(savedProxyDict["proxy"])
-            if not self.isProxyHistoryUsageAllowed(proxyStr):
-                continue
-
-            testResultDict = self.testProxy(proxyStr)
-            if self.isProxyTestResultUsable(testResultDict):
-                workingProxyList.append(
-                    self.buildWorkingProxyRecord(
-                        str(testResultDict["proxy"]),
-                        [self.getTimingMsInt(testResultDict)],
-                        str(testResultDict["checkedAt"]),
-                    ),
-                )
+        allowedProxyList = [
+            str(savedProxyDict["proxy"])
+            for savedProxyDict in savedProxyList
+            if self.isProxyHistoryUsageAllowed(str(savedProxyDict["proxy"]))
+        ]
+        workingProxyList = [
+            self.buildWorkingProxyRecord(
+                str(testResultDict["proxy"]),
+                [self.getTimingMsInt(testResultDict)],
+                str(testResultDict["checkedAt"]),
+            )
+            for testResultDict in self.testProxyList(allowedProxyList)
+            if self.isProxyTestResultUsable(testResultDict)
+        ]
 
         self.rankedProxyDictList = self.limitWorkingProxyList(
             self.rankWorkingProxyList(workingProxyList),
@@ -208,7 +218,12 @@ class ElasticIpPoolService:
 
         selectedProxyDict = self.rankedProxyDictList[0]
         selectedProxyStr = str(selectedProxyDict["proxy"])
-        self.ensureProxyTranslationCount(selectedProxyStr)
+        if translationCountStateDict["source"] == "missing":
+            # Another process may have created the counter during the checks above.
+            translationCountStateDict = self.ensureProxyTranslationCount(
+                selectedProxyStr,
+            )
+        self.selectedProxyTranslationCountStateDict = translationCountStateDict
         self.recordSuccessfulProxyUsage(
             selectedProxyStr,
             self.buildProxyUsageRecord(selectedProxyDict, PROXY_SOURCE_SAVED_PROXY_STR),
@@ -263,7 +278,9 @@ class ElasticIpPoolService:
         selectedProxyStr = str(selectedProxyDict["proxy"])
 
         # Only a successful fresh discovery starts a new translation cycle.
-        self.resetProxyTranslationCount(selectedProxyStr)
+        self.selectedProxyTranslationCountStateDict = self.resetProxyTranslationCount(
+            selectedProxyStr,
+        )
 
         if self.shouldSaveWorkingProxyList():
             try:
@@ -348,16 +365,13 @@ class ElasticIpPoolService:
         if self.proxyShuffleCandidateBool:
             self.proxyRandom.shuffle(preparedProxyCandidateList)
 
-        preparedProxyCandidateList = [
+        allowedProxyIterator = (
             proxyStr
             for proxyStr in preparedProxyCandidateList
             if self.isProxyHistoryUsageAllowed(proxyStr)
-        ]
-
-        if self.proxyCandidateLimitInt:
-            return preparedProxyCandidateList[: self.proxyCandidateLimitInt]
-
-        return preparedProxyCandidateList
+        )
+        # Each history check may be a remote read, so stop once the limit is filled.
+        return list(islice(allowedProxyIterator, self.proxyCandidateLimitInt or None))
 
     def parseSavedProxyList(self, savedValueStr: str) -> list[dict]:
         try:
@@ -422,8 +436,11 @@ class ElasticIpPoolService:
             self.onProxyValidationPassStart(passNumberInt)
             nextProxyCheckByProxyDict = {}
 
-            for proxyStr, proxyCheckDict in proxyCheckByProxyDict.items():
-                testResultDict = self.testProxy(proxyStr)
+            for proxyCheckDict, testResultDict in zip(
+                proxyCheckByProxyDict.values(),
+                self.testProxyList(list(proxyCheckByProxyDict)),
+                strict=True,
+            ):
                 if not self.isProxyTestResultUsable(testResultDict):
                     continue
 
@@ -469,6 +486,30 @@ class ElasticIpPoolService:
             proxyCheckDict["lastCheckedAt"] = str(testResultDict["checkedAt"])
 
         return proxyCheckDict
+
+    def testProxyList(self, proxyList: list[str]) -> list[dict]:
+        """Test proxies side by side and return their results in the given order.
+
+        ``testProxy`` and the health check then run in worker threads, so replacements
+        for them must be thread-safe. One worker tests in the calling thread instead.
+        """
+        workerCountInt = min(self.proxyValidationWorkerCountInt, len(proxyList))
+        if workerCountInt <= 1:
+            return [self.testProxy(proxyStr) for proxyStr in proxyList]
+
+        # Each worker gets the caller's context, which holds the running log timers.
+        contextList = [copy_context() for _ in proxyList]
+        with ThreadPoolExecutor(
+            max_workers=workerCountInt,
+            thread_name_prefix="proxy-validation",
+        ) as executor:
+            return list(
+                executor.map(
+                    lambda context, proxyStr: context.run(self.testProxy, proxyStr),
+                    contextList,
+                    proxyList,
+                ),
+            )
 
     def testProxy(self, proxyStr: str) -> dict:
         return self.elasticIpHealthCheckProxy.testProxy(proxyStr)
@@ -606,10 +647,10 @@ class ElasticIpPoolService:
             return self.search()
         return proxyStr
 
-    def resetProxyTranslationCount(self, proxyStr: str) -> None:
+    def resetProxyTranslationCount(self, proxyStr: str) -> dict:
         """Start one new translation cycle for the entire freshly validated pool."""
         self.saveProxyTranslationCount(proxyStr, 0)
-        self.verifyProxyTranslationCount(proxyStr)
+        return self.verifyProxyTranslationCount(proxyStr)
 
     def saveProxyTranslationCount(self, proxyStr: str, countInt: int) -> None:
         keyStr = self.getKeyValProxyTranslationCountKey(proxyStr)

@@ -1,5 +1,8 @@
 import json
+import threading
+import time
 import unittest
+from contextvars import ContextVar
 from unittest.mock import patch
 
 from n_proxy.core.constant.elastic_ip_pool_constant import (
@@ -74,6 +77,28 @@ class FakeKeyValStoreProxy:
         }
 
 
+class FakeCacheKeyValStoreProxy(FakeKeyValStoreProxy):
+    """Hold a saved proxy list and the translation counter under separate keys."""
+
+    def __init__(
+        self,
+        savedProxyList: list[str],
+        counterValueStr: str | None,
+    ) -> None:
+        super().__init__()
+        self.savedValueStr = json.dumps(savedProxyList)
+        self.counterValueStr = counterValueStr
+
+    def getValue(self, keyStr: str) -> dict:
+        super().getValue(keyStr)
+        valueStr = (
+            self.savedValueStr
+            if keyStr == hashStringValue(KEY_VAL_DUMMY_PROXY_KEY_STR)
+            else self.counterValueStr
+        )
+        return {"key": keyStr, "exists": valueStr is not None, "value": valueStr}
+
+
 class FakeProxyScrapeProxy:
     def __init__(
         self,
@@ -137,6 +162,17 @@ class FakeElasticIpHealthCheckProxy:
             return buildTestResult(proxyStr, False, None, "missing_mock")
 
         return resultList.pop(0)
+
+
+class FakeBarrierHealthCheckProxy:
+    """Answer only once the expected number of checks runs at the same time."""
+
+    def __init__(self, simultaneousCheckCountInt: int) -> None:
+        self.barrier = threading.Barrier(simultaneousCheckCountInt)
+
+    def testProxy(self, proxyStr: str) -> dict:
+        self.barrier.wait(timeout=5)
+        return buildTestResult(proxyStr, True, 100)
 
 
 class FakeProxyUsageHistoryRepo:
@@ -219,7 +255,7 @@ class ElasticIpPoolServiceTest(unittest.TestCase):
         )
 
         self.assertEqual(service.get(), savedProxyList[1])
-        self.assertEqual(healthCheckProxy.testCallList, savedProxyList[:3])
+        self.assertCountEqual(healthCheckProxy.testCallList, savedProxyList[:3])
         self.assertEqual(service.rankedProxyList, [savedProxyList[1]])
         self.assertEqual(
             service.rankedProxyDictList,
@@ -467,10 +503,11 @@ class ElasticIpPoolServiceTest(unittest.TestCase):
             ["proxy-one.example.net:8080", "proxy-two.example.net:8080"],
         )
 
-        self.assertEqual(
+        self.assertCountEqual(
             healthCheckProxy.testCallList[:2],
             ["proxy-one.example.net:8080", "proxy-two.example.net:8080"],
         )
+        self.assertEqual(len(healthCheckProxy.testCallList), 6)
 
     def testSearchSavesOnlyProxiesWithThreeSuccessfulChecks(self) -> None:
         keyValStoreProxy = FakeKeyValStoreProxy()
@@ -1029,6 +1066,7 @@ class ElasticIpPoolServiceTest(unittest.TestCase):
             proxyShuffleCandidateBool=True,
             proxyRandomSeedInt=7,
             proxyCandidateLimitInt=2,
+            proxyValidationWorkerCountInt=1,
         )
 
         service.search()
@@ -1252,6 +1290,186 @@ class ElasticIpPoolServiceTest(unittest.TestCase):
         self.assertIsNone(resultStr)
         self.assertEqual(healthCheckProxy.testCallList, ["proxy-three.example.net:8080"])
         self.assertEqual(usageHistoryRepo.recordProxyUsageCallList, [])
+
+    def testResultsKeepTheGivenOrderWhicheverCheckEndsFirst(self) -> None:
+        proxyList = [f"proxy-{indexInt}.example.net:8080" for indexInt in range(4)]
+        lastProxyCheckedEvent = threading.Event()
+
+        class LastFirstHealthCheckProxy:
+            def testProxy(self, proxyStr: str) -> dict:
+                if proxyStr == proxyList[-1]:
+                    lastProxyCheckedEvent.set()
+                lastProxyCheckedEvent.wait(timeout=5)
+                return buildTestResult(proxyStr, True, 100)
+
+        service = self.buildOfflineService(
+            elasticIpHealthCheckProxy=LastFirstHealthCheckProxy(),
+        )
+
+        resultList = service.testProxyList(proxyList)
+
+        self.assertEqual([resultDict["proxy"] for resultDict in resultList], proxyList)
+
+    def testCandidatesAreCheckedSideBySideInEveryPass(self) -> None:
+        proxyList = [f"proxy-{indexInt}.example.net:8080" for indexInt in range(4)]
+        # Every answer waits for four running checks, so one after another would time out.
+        service = self.buildOfflineService(
+            elasticIpHealthCheckProxy=FakeBarrierHealthCheckProxy(4),
+            proxyValidationSuccessCountInt=2,
+        )
+
+        workingProxyList = service.validateProxyCandidateList(proxyList)
+
+        self.assertEqual([proxyDict["proxy"] for proxyDict in workingProxyList], proxyList)
+        self.assertEqual({proxyDict["successCount"] for proxyDict in workingProxyList}, {2})
+
+    def testCachedProxiesAreCheckedSideBySide(self) -> None:
+        savedProxyList = ["proxy-one.example.net:8080", "proxy-two.example.net:8080"]
+        service = self.buildOfflineService(
+            elasticIpHealthCheckProxy=FakeBarrierHealthCheckProxy(2),
+            keyValStoreProxy=FakeCacheKeyValStoreProxy(savedProxyList, "0"),
+        )
+
+        self.assertEqual(service.check(), savedProxyList[0])
+        self.assertEqual(service.rankedProxyList, savedProxyList)
+
+    def testWorkerCountLimitsSimultaneousChecks(self) -> None:
+        lock = threading.Lock()
+        runningCountList = [0]
+
+        class CountingHealthCheckProxy:
+            def testProxy(self, proxyStr: str) -> dict:
+                with lock:
+                    runningCountList.append(runningCountList[-1] + 1)
+                time.sleep(0.01)
+                with lock:
+                    runningCountList.append(runningCountList[-1] - 1)
+                return buildTestResult(proxyStr, True, 100)
+
+        service = self.buildOfflineService(
+            elasticIpHealthCheckProxy=CountingHealthCheckProxy(),
+            proxyValidationWorkerCountInt=3,
+        )
+
+        service.testProxyList([f"proxy-{indexInt}.example.net:8080" for indexInt in range(9)])
+
+        self.assertEqual(max(runningCountList), 3)
+
+    def testOneWorkerChecksInOrderInTheCallingThread(self) -> None:
+        threadList = []
+
+        class RecordingHealthCheckProxy(FakeElasticIpHealthCheckProxy):
+            def testProxy(self, proxyStr: str) -> dict:
+                threadList.append(threading.current_thread())
+                return super().testProxy(proxyStr)
+
+        proxyList = [f"proxy-{indexInt}.example.net:8080" for indexInt in range(3)]
+        for workerCountInt in (1, 0, -4, None):
+            with self.subTest(workerCountInt=workerCountInt):
+                threadList.clear()
+                service = self.buildOfflineService(
+                    elasticIpHealthCheckProxy=RecordingHealthCheckProxy({}),
+                    proxyValidationWorkerCountInt=workerCountInt,
+                )
+                service.testProxyList(proxyList)
+                self.assertEqual(service.elasticIpHealthCheckProxy.testCallList, proxyList)
+                self.assertEqual(set(threadList), {threading.current_thread()})
+
+    def testWorkersSeeTheCallersContext(self) -> None:
+        # The log library keeps its running timers in context variables.
+        contextVariable: ContextVar[str] = ContextVar("contextVariable", default="lost")
+
+        class ContextHealthCheckProxy:
+            def testProxy(self, proxyStr: str) -> dict:
+                return {"proxy": proxyStr, "context": contextVariable.get()}
+
+        service = self.buildOfflineService(
+            elasticIpHealthCheckProxy=ContextHealthCheckProxy(),
+        )
+        token = contextVariable.set("kept")
+        try:
+            resultList = service.testProxyList(["a.example.net:80", "b.example.net:80"])
+        finally:
+            contextVariable.reset(token)
+
+        self.assertEqual([resultDict["context"] for resultDict in resultList], ["kept"] * 2)
+
+    def testWorkerErrorReachesTheCaller(self) -> None:
+        class BrokenHealthCheckProxy:
+            def testProxy(self, proxyStr: str) -> dict:
+                raise RuntimeError(f"broken check for {proxyStr}")
+
+        service = self.buildOfflineService(elasticIpHealthCheckProxy=BrokenHealthCheckProxy())
+
+        with self.assertRaisesRegex(RuntimeError, "broken check for a.example.net:80"):
+            service.testProxyList(["a.example.net:80", "b.example.net:80"])
+
+    def testMalformedCachedAndProviderAddressesAreSkipped(self) -> None:
+        service = self.buildOfflineService(
+            elasticIpHealthCheckProxy=FakeBarrierHealthCheckProxy(1),
+            keyValStoreProxy=FakeCacheKeyValStoreProxy(["http://[broken"], "0"),
+            proxyScrapeProxy=FakeProxyScrapeProxy(
+                "http://[broken\n1.2.3.4:\u00b2\n999.1.1.1:80\nproxy-one.example.net:8080\n",
+            ),
+        )
+
+        self.assertEqual(service.get(), "proxy-one.example.net:8080")
+        self.assertEqual(service.rankedProxyList, ["proxy-one.example.net:8080"])
+
+    def testCandidateLimitStopsHistoryReads(self) -> None:
+        proxyList = [f"proxy-{indexInt}.example.net:8080" for indexInt in range(10)]
+        usageHistoryRepo = FakeProxyUsageHistoryRepo(disabledProxySet={proxyList[0]})
+        service = self.buildOfflineService(
+            proxyUsageHistoryRepo=usageHistoryRepo,
+            proxyCandidateLimitInt=2,
+        )
+
+        self.assertEqual(service.prepareProxyCandidateList(proxyList), proxyList[1:3])
+        self.assertEqual(usageHistoryRepo.isProxyDisabledCallList, proxyList[:3])
+
+    def testCacheHitReadsAnExistingCounterOnlyOnce(self) -> None:
+        keyValStoreProxy = FakeCacheKeyValStoreProxy(["proxy-one.example.net:8080"], "12")
+        service = self.buildOfflineService(
+            elasticIpHealthCheckProxy=FakeBarrierHealthCheckProxy(1),
+            keyValStoreProxy=keyValStoreProxy,
+        )
+
+        self.assertEqual(service.check(), "proxy-one.example.net:8080")
+        self.assertEqual(
+            keyValStoreProxy.getKeyList,
+            [service.getKeyValProxyKey(), service.getKeyValProxyTranslationCountKey()],
+        )
+        self.assertEqual(service.selectedProxyTranslationCountStateDict["count"], 12)
+        self.assertEqual(keyValStoreProxy.setValueCallCountInt, 0)
+
+    def testCounterCreatedDuringTheChecksIsNotOverwritten(self) -> None:
+        keyValStoreProxy = FakeCacheKeyValStoreProxy(["proxy-one.example.net:8080"], None)
+
+        class CounterCreatingHealthCheckProxy:
+            def testProxy(self, proxyStr: str) -> dict:
+                keyValStoreProxy.counterValueStr = "7"
+                return buildTestResult(proxyStr, True, 100)
+
+        service = self.buildOfflineService(
+            elasticIpHealthCheckProxy=CounterCreatingHealthCheckProxy(),
+            keyValStoreProxy=keyValStoreProxy,
+        )
+
+        self.assertEqual(service.check(), "proxy-one.example.net:8080")
+        self.assertEqual(keyValStoreProxy.setValueCallCountInt, 0)
+        self.assertEqual(service.selectedProxyTranslationCountStateDict["count"], 7)
+
+    def buildOfflineService(self, **optionDict) -> ElasticIpPoolService:
+        defaultDict = {
+            "elasticIpHealthCheckProxy": FakeElasticIpHealthCheckProxy({}),
+            "keyValStoreProxy": FakeKeyValStoreProxy(),
+            "proxyScrapeProxy": FakeProxyScrapeProxy(),
+            "geonodeFreeProxyListProxy": FakeGeonodeFreeProxyListProxy(),
+            "proxyUsageHistoryRepo": FakeProxyUsageHistoryRepo(),
+            "proxyValidationSuccessCountInt": 1,
+            "envFilePathStr": "missing.env",
+        }
+        return ElasticIpPoolService(**{**defaultDict, **optionDict})
 
     @unittest.skip("Placeholder until Elastic IP pool selection rules are implemented.")
     def testGetAvailableResourceReturnsOnlyUsableResource(self) -> None:

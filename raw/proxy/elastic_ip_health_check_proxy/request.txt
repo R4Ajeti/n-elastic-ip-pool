@@ -6,8 +6,10 @@ Required headers:
 Proxy configuration:
 - http: http://proxy-one.example.net:8080
 - https: http://proxy-one.example.net:8080
+- NO_PROXY and system proxy exceptions are ignored, so a request never skips the candidate.
 Timeout:
 - 2000 milliseconds by default, from PROXY_MAX_TIMING_MILLISECOND_INT
+- It limits the whole check: connecting, the CONNECT tunnel, TLS, redirects, and reading the answer. Only resolving the proxy's host name is not covered.
 Authentication: None. Proxies with embedded usernames, passwords, tokens, or session data are rejected by the formatter.
 
 This request documents ElasticIpHealthCheckProxy testing whether a candidate proxy can reach the configured health-check endpoint. The proxy layer performs the HTTP connectivity check and returns a normalized result. The service layer decides retry count, ranking, saving, and whether a proxy is usable.

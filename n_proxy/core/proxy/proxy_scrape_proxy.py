@@ -1,7 +1,7 @@
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from n_proxy.core.constant.elastic_ip_pool_constant import (
     DEFAULT_TIMEOUT_SECOND_INT,
@@ -13,6 +13,9 @@ from n_proxy.core.constant.elastic_ip_pool_constant import (
     PROXY_SCRAPE_SSL_FILTER_STR,
     PROXY_SCRAPE_TIMEOUT_MILLISECOND_INT,
     PROXY_TEST_USER_AGENT_STR,
+)
+from n_proxy.core.helper.happy_eyeballs_connection_helper import (
+    openHappyEyeballsUrl,
 )
 
 
@@ -56,14 +59,23 @@ class ProxyScrapeProxy:
         )
 
         try:
-            with urlopen(request, timeout=self.timeoutSecondInt) as response:
+            with openHappyEyeballsUrl(
+                request,
+                timeout=self.timeoutSecondInt,
+            ) as response:
                 responseTextStr = response.read().decode("utf-8")
                 statusCodeInt = response.getcode()
         except HTTPError as error:
             raise ProxyScrapeProxyError(
                 f"ProxyScrape request failed with status {error.code}.",
             ) from error
-        except (HTTPException, TimeoutError, URLError, OSError) as error:
+        except (
+            HTTPException,
+            TimeoutError,
+            UnicodeDecodeError,
+            URLError,
+            OSError,
+        ) as error:
             raise ProxyScrapeProxyError("ProxyScrape request failed.") from error
 
         return {

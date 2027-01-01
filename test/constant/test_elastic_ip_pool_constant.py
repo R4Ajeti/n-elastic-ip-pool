@@ -47,6 +47,14 @@ class ElasticIpPoolConstantTest(unittest.TestCase):
             elastic_ip_pool_constant.DEFAULT_PROXY_SAVE_WORKING_PROXY_BOOL,
         )
         self.assertIsInstance(elastic_ip_pool_constant.DEFAULT_TIMEOUT_SECOND_INT, int)
+        self.assertIsInstance(
+            elastic_ip_pool_constant.HAPPY_EYEBALLS_ATTEMPT_DELAY_SECOND_FLOAT,
+            float,
+        )
+        self.assertIsInstance(
+            elastic_ip_pool_constant.PROXY_VALIDATION_WORKER_COUNT_INT,
+            int,
+        )
         self.assertEqual(
             elastic_ip_pool_constant.KEY_VAL_BASE_URL_ENV_NAME_STR,
             "KEY_VAL_BASE_URL",

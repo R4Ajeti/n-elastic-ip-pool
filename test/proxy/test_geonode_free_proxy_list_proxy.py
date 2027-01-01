@@ -21,7 +21,7 @@ class FakeHttpResponse:
         return None
 
     def read(self) -> bytes:
-        return self.responseTextStr.encode("utf-8")
+        return self.responseTextStr.encode("utf-8", "surrogateescape")
 
     def getcode(self) -> int:
         return self.statusCodeInt
@@ -158,7 +158,7 @@ class GeonodeFreeProxyListProxyTest(unittest.TestCase):
         )
 
         with patch(
-            "n_proxy.core.proxy.geonode_free_proxy_list_proxy.urlopen",
+            "n_proxy.core.proxy.geonode_free_proxy_list_proxy.openHappyEyeballsUrl",
             side_effect=httpError,
         ):
             with self.assertRaises(GeonodeFreeProxyListProxyError):
@@ -179,7 +179,7 @@ class GeonodeFreeProxyListProxyTest(unittest.TestCase):
         )
 
         with patch(
-            "n_proxy.core.proxy.geonode_free_proxy_list_proxy.urlopen",
+            "n_proxy.core.proxy.geonode_free_proxy_list_proxy.openHappyEyeballsUrl",
             return_value=FakeHttpResponse(responseTextStr, 200),
         ) as urlopenMock:
             resultDict = GeonodeFreeProxyListProxy(
@@ -192,6 +192,14 @@ class GeonodeFreeProxyListProxyTest(unittest.TestCase):
         self.assertEqual(urlopenMock.call_args.kwargs["timeout"], 4)
         self.assertEqual(resultDict["status_code"], 200)
         self.assertEqual(resultDict["proxy_candidate_text"], "203.0.113.10:8080\n")
+
+    def testBodyThatIsNotUtf8BecomesAProviderError(self) -> None:
+        with patch(
+            "n_proxy.core.proxy.geonode_free_proxy_list_proxy.openHappyEyeballsUrl",
+            return_value=FakeHttpResponse("\udcff"),
+        ):
+            with self.assertRaises(GeonodeFreeProxyListProxyError):
+                GeonodeFreeProxyListProxy().fetchProxyCandidateText()
 
 
 if __name__ == "__main__":

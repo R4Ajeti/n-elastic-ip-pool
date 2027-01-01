@@ -19,21 +19,21 @@
     "status_code": 200
   },
   "get_translation_count": {
-    "key": "fb9cb4580a169784884d399c82099d2d6efa7607955df9b51c046a124e9f4666",
+    "key": "7d1a94eb582b11e7f48793db171a5156a6f67bad7f204786ad0af3b8639ba769",
     "exists": true,
-    "value": "-4",
+    "value": "-2",
     "status_code": 200
   },
   "set_translation_count": {
-    "key": "fb9cb4580a169784884d399c82099d2d6efa7607955df9b51c046a124e9f4666",
+    "key": "7d1a94eb582b11e7f48793db171a5156a6f67bad7f204786ad0af3b8639ba769",
     "stored": true,
-    "value": "-5",
-    "response_value": "-5",
+    "value": "-3",
+    "response_value": "-3",
     "response_status": "SUCCESS",
     "status_code": 200
   },
   "reset_translation_count": {
-    "key": "fb9cb4580a169784884d399c82099d2d6efa7607955df9b51c046a124e9f4666",
+    "key": "7d1a94eb582b11e7f48793db171a5156a6f67bad7f204786ad0af3b8639ba769",
     "stored": true,
     "value": "0",
     "response_value": "0",

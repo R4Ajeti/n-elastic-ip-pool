@@ -20,14 +20,14 @@
     "key": "a9362079373ac299322a9a8db4d94b5b65c392e1a188d30f5f899fb17ccb4a65"
   },
   "get_translation_count": {
-    "key": "fb9cb4580a169784884d399c82099d2d6efa7607955df9b51c046a124e9f4666"
+    "key": "7d1a94eb582b11e7f48793db171a5156a6f67bad7f204786ad0af3b8639ba769"
   },
   "set_translation_count": {
-    "key": "fb9cb4580a169784884d399c82099d2d6efa7607955df9b51c046a124e9f4666",
-    "value": "-5"
+    "key": "7d1a94eb582b11e7f48793db171a5156a6f67bad7f204786ad0af3b8639ba769",
+    "value": "-3"
   },
   "reset_translation_count": {
-    "key": "fb9cb4580a169784884d399c82099d2d6efa7607955df9b51c046a124e9f4666",
+    "key": "7d1a94eb582b11e7f48793db171a5156a6f67bad7f204786ad0af3b8639ba769",
     "value": "0"
   },
   "set_value": {

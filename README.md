@@ -1,6 +1,6 @@
 # n-elastic-ip-pool
 
-`n-elastic-ip-pool` (version `1.0.11`) is a low-level Python package for discovering, validating,
+`n-elastic-ip-pool` (version `1.0.12`) is a low-level Python package for discovering, validating,
 ranking, caching, and returning working proxy/IP resources. It keeps provider
 requests behind proxy classes, selection rules inside the service layer, and
 storage access behind repository or KeyVal abstractions.
@@ -93,6 +93,7 @@ restriction bypass behavior.
   as a fallback.
 - `update(valueStr)` stores an explicit proxy value/list in KeyVal.
 - Candidate proxy rows are normalized and deduplicated before validation.
+- Up to 32 proxies are checked side by side, and each check has one time limit.
 - Newly discovered proxies must pass the configured validation checks before
   they are returned or optionally saved. Cached proxies must pass one fresh check.
 - Working proxies are ranked by average response timing, fastest first.
@@ -178,7 +179,7 @@ get()
         +-- fetch ProxyScrape candidate text
         +-- fetch Geonode Free Proxy List candidate text only if needed
         +-- normalize and deduplicate rows
-        +-- test each proxy against the target URL
+        +-- test the proxies side by side against the target URL
         +-- require repeated successful validation
         +-- reject slow or failing proxies
         +-- rank working proxies by average timing
@@ -187,6 +188,16 @@ get()
 
 By default, a proxy must pass three successful checks and stay within the
 configured timing limit before it is considered usable.
+
+Saved and new proxies are checked side by side, up to
+`proxyValidationWorkerCountInt` (32 by default) at a time. Every pass tests the
+proxies that passed the one before it, and results keep the candidate order.
+An injected health check or an overridden `testProxy` is then called from several
+threads at once, so make it thread-safe or pass `proxyValidationWorkerCountInt=1`
+to check one proxy after another in the calling thread.
+
+With `proxyCandidateLimitInt`, usage history is read only until the limit is
+filled, not for every fetched row.
 
 ## External Sources
 
@@ -204,6 +215,11 @@ The current provider abstractions are:
 External web calls are implemented only in `n_proxy/core/proxy/` and are packaged under
 `n_proxy.core.proxy`. Services call those proxy classes instead of calling
 provider URLs directly.
+
+Requests to KeyVal, ProxyScrape, and Geonode race the host's IPv6 and IPv4
+addresses (RFC 8305), so a broken IPv6 route delays them by a fraction of a second
+instead of a full timeout for every address. `HTTP_PROXY`, `HTTPS_PROXY`, and
+`NO_PROXY` still apply to these requests.
 
 ## Configuration
 
@@ -223,6 +239,7 @@ service = ElasticIpPoolService(
         targetUrlStr="https://api.ipify.org?format=json",
     ),
     proxyValidationSuccessCountInt=3,
+    proxyValidationWorkerCountInt=32,
     proxyMaxTimingMillisecondInt=2000,
     saveWorkingProxyBool=False,
 )
@@ -252,7 +269,10 @@ Leave it blank to keep the run local. `KEY_VAL_AUTH_TOKEN` is optional and is
 sent as a bearer token only when a private compatible provider requires it.
 `PROXY_TEST_TARGET_URL` is the endpoint every candidate must reach, and
 `PROXY_MAX_TIMING_MILLISECOND` controls both the health-check timeout and the
-maximum accepted response time.
+maximum accepted response time. The timeout covers a whole check, from connecting
+to reading the answer, so a proxy that sends one byte at a time cannot hold it open.
+Resolving a proxy's host name is not covered. Checks always go through the
+candidate: `NO_PROXY` and the system's proxy exceptions are ignored.
 
 ## Live Provider Demo
 
@@ -365,8 +385,9 @@ counter immediately: GET the key, SET it to `0`, then GET it again to verify.
 This does not require running discovery or selecting a proxy first. Existing
 numeric values are preserved. Cache eligibility checks use
 `readProxyTranslationCountState(proxyStr)`, which only observes state and does
-not initialize the counter. A browser request to the KeyVal GET endpoint
-alone cannot create the key; the updated package must run.
+not initialize the counter. Using a saved list reads the counter once; only a
+missing counter is read again right before it is created. A browser request to the
+KeyVal GET endpoint alone cannot create the key; the updated package must run.
 Successful fresh discovery resets the shared counter to `0` exactly once for
 the entire returned ranked working list, starting a new translation cycle.
 This also applies
@@ -605,7 +626,9 @@ pytest
 
 Tests use fakes and local fixtures for service behavior. They do not require
 real proxy providers, real cloud credentials, paid services, private
-infrastructure, or live Elastic IP ownership.
+infrastructure, or live Elastic IP ownership. Connection tests use loopback
+servers; the HTTPS ones create a temporary certificate with the `openssl` command
+and are skipped without it.
 
 ## Development Notes
 

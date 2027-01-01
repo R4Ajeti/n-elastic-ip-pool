@@ -206,8 +206,8 @@ class ProxyTranslationFeedbackServiceTest(unittest.TestCase):
                 self.assertIn((keyStr, str(expectedInt)), self.store.writeList)
                 self.assertEqual(self.store.writeList.count((keyStr, "0")), 1)
                 self.assertEqual(service.proxyScrapeProxy.fetchCallCountInt, 1)
-                self.assertEqual(service.elasticIpHealthCheckProxy.testCallList,
-                                 [self.proxyStr, self.replacementStr])
+                self.assertCountEqual(service.elasticIpHealthCheckProxy.testCallList,
+                                      [self.proxyStr, self.replacementStr])
                 self.assertEqual(service.rankedProxyList, [self.proxyStr, self.replacementStr])
                 self.assertEqual(service.getProxyTranslationCount(self.replacementStr), 0)
 

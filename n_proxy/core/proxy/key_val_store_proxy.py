@@ -3,13 +3,16 @@ from http.client import HTTPException
 from json import JSONDecodeError
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from n_proxy.core.constant.elastic_ip_pool_constant import (
     DEFAULT_TIMEOUT_SECOND_INT,
     KEY_VAL_API_BASE_URL_STR,
     KEY_VAL_MISSING_KEY_STATUS_STR,
     KEY_VAL_USER_AGENT_STR,
+)
+from n_proxy.core.helper.happy_eyeballs_connection_helper import (
+    openHappyEyeballsUrl,
 )
 
 
@@ -113,12 +116,21 @@ class KeyValStoreProxy:
         )
 
         try:
-            with urlopen(request, timeout=self.timeoutSecondInt) as response:
+            with openHappyEyeballsUrl(
+                request,
+                timeout=self.timeoutSecondInt,
+            ) as response:
                 responseTextStr = response.read().decode("utf-8")
                 statusCodeInt = response.getcode()
         except HTTPError:
             raise
-        except (HTTPException, TimeoutError, URLError, OSError) as error:
+        except (
+            HTTPException,
+            TimeoutError,
+            UnicodeDecodeError,
+            URLError,
+            OSError,
+        ) as error:
             raise KeyValStoreProxyError("KeyVal request failed.") from error
 
         return responseTextStr, statusCodeInt

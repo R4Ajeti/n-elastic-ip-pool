@@ -1,4 +1,7 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from n_proxy.core.constant.elastic_ip_pool_constant import (
@@ -387,6 +390,50 @@ class VerboseElasticIpPoolServiceTest(unittest.TestCase):
             )
 
         self.assertEqual(service.loggerLevelStr, "DEBUG")
+
+    def testCustomEnvFileSetsTheLoggerLevel(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as temporaryDirectoryStr,
+            patch.dict("os.environ", {}, clear=True),
+        ):
+            envFilePath = Path(temporaryDirectoryStr) / "custom.env"
+            envFilePath.write_text("LOGGER=ERROR\n", encoding="utf-8")
+            service = VerboseElasticIpPoolService(envFilePathStr=str(envFilePath))
+
+        self.assertEqual(service.loggerLevelStr, "ERROR")
+
+    def testWorkerCountReachesThePoolService(self) -> None:
+        service = VerboseElasticIpPoolService(proxyValidationWorkerCountInt=2)
+
+        self.assertEqual(service.proxyValidationWorkerCountInt, 2)
+
+    def testRunReadsTheCounterOnceAndStillLogsIt(self) -> None:
+        keyValStoreProxy = FakeKeyValStoreProxy()
+        proxyStr = "proxy-one.example.net:8080"
+        service = VerboseElasticIpPoolService(
+            keyValStoreProxy=keyValStoreProxy,
+            elasticIpHealthCheckProxy=FakeWorkingElasticIpHealthCheckProxy(),
+            proxyScrapeProxy=FakeProxyScrapeProxy(),
+            loggerLevelStr="INFO",
+        )
+        cacheKeyStr = service.getKeyValProxyKey()
+        counterKeyStr = service.getKeyValProxyTranslationCountKey()
+        valueByKeyDict = {cacheKeyStr: json.dumps([proxyStr]), counterKeyStr: "12"}
+
+        def getValue(keyStr: str) -> dict:
+            keyValStoreProxy.getKeyList.append(keyStr)
+            return {"exists": True, "value": valueByKeyDict[keyStr]}
+
+        with patch.object(keyValStoreProxy, "getValue", getValue), capturePackageLogs() as printMock:
+            self.assertEqual(service.run(), proxyStr)
+
+        self.assertEqual(keyValStoreProxy.getKeyList, [cacheKeyStr, counterKeyStr])
+        outputStr = "\n".join(call.args[0] for call in printMock.call_args_list)
+        self.assertIn(
+            f"[translation-count] key={counterKeyStr} count=12 source=keyval event=read "
+            f"proxy={proxyStr} scope=pool",
+            outputStr,
+        )
 
     def testRunFallsBackToInfoForInvalidExplicitLoggerLevel(self) -> None:
         keyValStoreProxy = FakeKeyValStoreProxy()

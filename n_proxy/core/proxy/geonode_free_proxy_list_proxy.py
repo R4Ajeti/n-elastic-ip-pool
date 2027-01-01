@@ -3,7 +3,7 @@ from http.client import HTTPException
 from json import JSONDecodeError
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from n_proxy.core.constant.elastic_ip_pool_constant import (
     DEFAULT_TIMEOUT_SECOND_INT,
@@ -16,6 +16,9 @@ from n_proxy.core.constant.elastic_ip_pool_constant import (
     GEONODE_FREE_PROXY_LIST_SORT_BY_STR,
     GEONODE_FREE_PROXY_LIST_SORT_TYPE_STR,
     PROXY_TEST_USER_AGENT_STR,
+)
+from n_proxy.core.helper.happy_eyeballs_connection_helper import (
+    openHappyEyeballsUrl,
 )
 from n_proxy.core.helper.proxy_address_format_helper import normalizeProxyAddress
 
@@ -76,14 +79,23 @@ class GeonodeFreeProxyListProxy:
         )
 
         try:
-            with urlopen(request, timeout=self.timeoutSecondInt) as response:
+            with openHappyEyeballsUrl(
+                request,
+                timeout=self.timeoutSecondInt,
+            ) as response:
                 responseTextStr = response.read().decode("utf-8")
                 statusCodeInt = response.getcode()
         except HTTPError as error:
             raise GeonodeFreeProxyListProxyError(
                 f"Geonode request failed with status {error.code}.",
             ) from error
-        except (HTTPException, TimeoutError, URLError, OSError) as error:
+        except (
+            HTTPException,
+            TimeoutError,
+            UnicodeDecodeError,
+            URLError,
+            OSError,
+        ) as error:
             raise GeonodeFreeProxyListProxyError("Geonode request failed.") from error
 
         if statusCodeInt < 200 or statusCodeInt >= 300:
