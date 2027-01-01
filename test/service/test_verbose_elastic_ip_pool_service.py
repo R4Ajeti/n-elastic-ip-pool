@@ -458,5 +458,76 @@ class VerboseElasticIpPoolServiceTest(unittest.TestCase):
         self.assertNotIn("[validation] testing proxy: proxy-one.example.net:8080", printedTextStr)
 
 
+class MinimalKeyValStoreProxy:
+    """Only the two methods the base service calls on a store."""
+
+    def __init__(self) -> None:
+        self.valueByKeyDict: dict[str, str] = {}
+
+    def getValue(self, keyStr: str) -> dict:
+        valueStr = self.valueByKeyDict.get(keyStr)
+        return {"key": keyStr, "exists": valueStr is not None, "value": valueStr}
+
+    def setValue(self, keyStr: str, valueStr: str) -> dict:
+        self.valueByKeyDict[keyStr] = valueStr
+        return {"key": keyStr, "stored": True, "value": valueStr}
+
+
+class SingleCandidateProviderProxy:
+    def fetchProxyCandidateText(self) -> dict:
+        return {
+            "status_code": 200,
+            "proxy_candidate_text": "proxy-one.example.net:8080\n",
+        }
+
+
+class AlwaysWorkingHealthCheckProxy:
+    def testProxy(self, proxyStr: str) -> dict:
+        return {
+            "proxy": proxyStr,
+            "isWorking": True,
+            "timingMs": 50,
+            "checkedAt": "2026-01-01T00:00:00Z",
+            "error": None,
+            "statusCode": 200,
+        }
+
+
+class UnusedProxyUsageHistoryRepo:
+    def isProxyDisabled(self, proxyStr: str) -> bool:
+        return False
+
+    def getProxyUsageCount(self, proxyStr: str) -> int:
+        return 0
+
+    def recordProxyUsage(self, proxyStr: str, usageRecordDict: dict | None = None) -> dict:
+        return {"usage_count": 1}
+
+    def markProxyDisabled(self, proxyStr: str) -> dict:
+        return {}
+
+
+class VerboseElasticIpPoolServiceMinimalStoreTest(unittest.TestCase):
+    def testStoreWithoutUrlBuildersStillSavesTheProxyList(self) -> None:
+        keyValStoreProxy = MinimalKeyValStoreProxy()
+        service = VerboseElasticIpPoolService(
+            keyValStoreProxy=keyValStoreProxy,
+            proxyScrapeProxy=SingleCandidateProviderProxy(),
+            geonodeFreeProxyListProxy=SingleCandidateProviderProxy(),
+            elasticIpHealthCheckProxy=AlwaysWorkingHealthCheckProxy(),
+            proxyUsageHistoryRepo=UnusedProxyUsageHistoryRepo(),
+            proxyValidationSuccessCountInt=1,
+            envFilePathStr="missing.env",
+            loggerLevelStr="ERROR",
+        )
+
+        service.run()
+
+        self.assertIn("proxy-one.example.net:8080", str(service.finalValueStr))
+        self.assertIsNotNone(
+            keyValStoreProxy.valueByKeyDict.get(service.getKeyValProxyKey()),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

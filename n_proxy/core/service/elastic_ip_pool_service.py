@@ -83,8 +83,16 @@ class ElasticIpPoolService:
         self.proxyUsageHistoryRepo = (
             proxyUsageHistoryRepo or FirebaseProxyUsageHistoryRepo()
         )
+        self.proxyMaxTimingMillisecondInt = max(
+            1,
+            int(proxyMaxTimingMillisecondInt or 1),
+        )
+        # A check that the service creates gives up at the service's own limit.
         self.elasticIpHealthCheckProxy = (
-            elasticIpHealthCheckProxy or ElasticIpHealthCheckProxy()
+            elasticIpHealthCheckProxy
+            or ElasticIpHealthCheckProxy(
+                timeoutMillisecondInt=self.proxyMaxTimingMillisecondInt,
+            )
         )
         self.hasInjectedKeyValStoreProxyBool = keyValStoreProxy is not None
         self.keyValStoreProxy = keyValStoreProxy or KeyValStoreProxy()
@@ -101,10 +109,6 @@ class ElasticIpPoolService:
         self.proxyValidationWorkerCountInt = max(
             1,
             int(proxyValidationWorkerCountInt or 1),
-        )
-        self.proxyMaxTimingMillisecondInt = max(
-            1,
-            int(proxyMaxTimingMillisecondInt or 1),
         )
         self.proxySelectionModeStr = self.normalizeProxySelectionMode(
             proxySelectionModeStr,

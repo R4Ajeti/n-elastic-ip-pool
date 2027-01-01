@@ -1484,5 +1484,30 @@ class ElasticIpPoolServiceTest(unittest.TestCase):
         self.assertIsNotNone(resourceDict)
 
 
+class ElasticIpPoolServiceDefaultHealthCheckTest(unittest.TestCase):
+    def testDefaultHealthCheckUsesTheServiceTimingLimit(self) -> None:
+        service = ElasticIpPoolService(
+            keyValStoreProxy=object(),
+            proxyUsageHistoryRepo=object(),
+            proxyMaxTimingMillisecondInt=500,
+            envFilePathStr="missing.env",
+        )
+
+        self.assertEqual(service.elasticIpHealthCheckProxy.timeoutSecondFloat, 0.5)
+
+    def testInjectedHealthCheckKeepsItsOwnTimeout(self) -> None:
+        healthCheckProxy = ElasticIpHealthCheckProxy(timeoutMillisecondInt=1250)
+        service = ElasticIpPoolService(
+            elasticIpHealthCheckProxy=healthCheckProxy,
+            keyValStoreProxy=object(),
+            proxyUsageHistoryRepo=object(),
+            proxyMaxTimingMillisecondInt=500,
+            envFilePathStr="missing.env",
+        )
+
+        self.assertIs(service.elasticIpHealthCheckProxy, healthCheckProxy)
+        self.assertEqual(healthCheckProxy.timeoutSecondFloat, 1.25)
+
+
 if __name__ == "__main__":
     unittest.main()

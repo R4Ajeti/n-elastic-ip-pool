@@ -12,9 +12,11 @@ def main() -> None:
         KEY_VAL_DUMMY_PROXY_KEY_STR,
     )
 
-    verboseElasticIpPoolService = VerboseElasticIpPoolService()
+    verboseElasticIpPoolService = VerboseElasticIpPoolService(
+        keyValStoreProxyStr=keyValStoreProxyStr,
+    )
     verboseElasticIpPoolService.run()
-    
+
     print("Final selected proxy:", verboseElasticIpPoolService.finalValueStr)
     print("Ranked proxy list:", verboseElasticIpPoolService.rankedProxyList)
 

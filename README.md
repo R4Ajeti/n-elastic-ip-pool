@@ -1,6 +1,6 @@
 # n-elastic-ip-pool
 
-`n-elastic-ip-pool` (version `1.0.13`) is a low-level Python package for discovering, validating,
+`n-elastic-ip-pool` (version `1.0.14`) is a low-level Python package for discovering, validating,
 ranking, caching, and returning working proxy/IP resources. It keeps provider
 requests behind proxy classes, selection rules inside the service layer, and
 storage access behind repository or KeyVal abstractions.
@@ -218,7 +218,8 @@ provider URLs directly.
 
 Requests to KeyVal, ProxyScrape, and Geonode race the host's IPv6 and IPv4
 addresses (RFC 8305), so a broken IPv6 route delays them by a fraction of a second
-instead of a full timeout for every address. `HTTP_PROXY`, `HTTPS_PROXY`, and
+instead of a full timeout for every address. A connection's timeout covers the
+whole race, however many addresses the host has. `HTTP_PROXY`, `HTTPS_PROXY`, and
 `NO_PROXY` still apply to these requests.
 
 ## Configuration
@@ -245,6 +246,11 @@ service = ElasticIpPoolService(
 )
 ```
 
+A service built without `elasticIpHealthCheckProxy` creates a check whose timeout
+is its `proxyMaxTimingMillisecondInt`, so a larger limit also lets a silent proxy
+hold a check for that long. A check you pass in keeps its own
+`timeoutMillisecondInt` (2000 by default), so set both when they should match.
+
 The app supports these environment variables:
 
 ```bash
@@ -267,12 +273,22 @@ the KeyVal storage key. Do not put secrets in public KeyVal values.
 `KEY_VAL_BASE_URL` enables external KeyVal-compatible cache reads and writes.
 Leave it blank to keep the run local. `KEY_VAL_AUTH_TOKEN` is optional and is
 sent as a bearer token only when a private compatible provider requires it.
-`PROXY_TEST_TARGET_URL` is the endpoint every candidate must reach, and
+`PROXY_TEST_TARGET_URL` is the endpoint every candidate must reach. It must be an
+`http` or `https` URL with a host; a target of another kind raises `ValueError`
+when the health check is created.
 `PROXY_MAX_TIMING_MILLISECOND` controls both the health-check timeout and the
 maximum accepted response time. The timeout covers a whole check, from connecting
-to reading the answer, so a proxy that sends one byte at a time cannot hold it open.
+to reading the answer, so a proxy that sends one byte at a time cannot hold it open,
+and neither can a proxy host with many addresses.
 Resolving a proxy's host name is not covered. Checks always go through the
-candidate: `NO_PROXY` and the system's proxy exceptions are ignored.
+candidate: `NO_PROXY` and the system's proxy exceptions are ignored, and a redirect
+is followed only to `http` or `https`. A redirect to anything else ends the check
+as `http_status_<code>`.
+
+A failed check names its cause in `error`: `invalid_proxy_format`,
+`http_status_<code>`, or the class of the exception, such as `TimeoutError` or
+`ConnectionRefusedError`. A connection error that `urllib` wraps in `URLError` is
+reported by the error inside it.
 
 ## Live Provider Demo
 

@@ -1,4 +1,5 @@
 Target URL: https://api.ipify.org?format=json
+- It must be an http or https URL with a host. A target of another kind raises ValueError when the proxy class is created.
 HTTP method: GET
 Required headers:
 - Accept: application/json, text/plain, */*
@@ -7,9 +8,15 @@ Proxy configuration:
 - http: http://proxy-one.example.net:8080
 - https: http://proxy-one.example.net:8080
 - NO_PROXY and system proxy exceptions are ignored, so a request never skips the candidate.
+- A redirect is followed only to http or https, through the same candidate. A redirect to another scheme, such as ftp, is not followed: the check ends with the error http_status_<code>.
 Timeout:
 - 2000 milliseconds by default, from PROXY_MAX_TIMING_MILLISECOND_INT
-- It limits the whole check: connecting, the CONNECT tunnel, TLS, redirects, and reading the answer. Only resolving the proxy's host name is not covered.
+- It limits the whole check: connecting (to all addresses of the proxy's host together), the CONNECT tunnel, TLS, redirects, and reading the answer. Only resolving the proxy's host name is not covered.
 Authentication: None. Proxies with embedded usernames, passwords, tokens, or session data are rejected by the formatter.
+Result error field:
+- null when the candidate works
+- invalid_proxy_format when the candidate is not a usable host:port
+- http_status_<code> when the answer is an HTTP error or a redirect that is not followed
+- otherwise the class name of the failure, such as TimeoutError, ConnectionRefusedError or ConnectionResetError. A connection error that urllib wraps in URLError is named by the error inside it; URLError itself appears only when there is none.
 
 This request documents ElasticIpHealthCheckProxy testing whether a candidate proxy can reach the configured health-check endpoint. The proxy layer performs the HTTP connectivity check and returns a normalized result. The service layer decides retry count, ranking, saving, and whether a proxy is usable.

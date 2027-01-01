@@ -25,7 +25,7 @@ IPV4_B = buildAddressInfo(socket.AF_INET, "192.0.2.2")
 
 
 class FakeSocketFactory:
-    """Each address connects, fails, or hangs then times out, as scripted."""
+    """Each address connects, fails, crashes, or times out, as scripted."""
 
     def __init__(self, behaviorByHostDict: dict[str, tuple[str, float]]) -> None:
         self.behaviorByHostDict = behaviorByHostDict
@@ -64,6 +64,10 @@ class FakeSocket:
         if behaviorStr == "fail":
             raise OSError(51, "Network is unreachable")
         if behaviorStr == "timeout":
+            raise TimeoutError("timed out")
+        if behaviorStr == "hang":
+            # Like a real socket: give up when the timeout it was given ends.
+            time.sleep(self.timeout)
             raise TimeoutError("timed out")
         if behaviorStr == "crash":
             raise OverflowError("port must be 0-65535")
@@ -235,6 +239,53 @@ class HappyEyeballsConnectionHelperTest(unittest.TestCase):
     def testNoAddressRaisesAnOsError(self) -> None:
         with self.assertRaises(OSError):
             connect([], {})
+
+    def testTimeoutBoundsTheWholeRaceNotEachAddress(self) -> None:
+        addressInfoList = [
+            buildAddressInfo(socket.AF_INET, f"192.0.2.{indexInt}")
+            for indexInt in range(1, 11)
+        ]
+        socketFactory = FakeSocketFactory(
+            {addressInfo[4][0]: ("hang", 0) for addressInfo in addressInfoList},
+        )
+
+        startFloat = time.monotonic()
+        with self.assertRaises(TimeoutError):
+            createHappyEyeballsConnection(
+                ("example.test", 443),
+                0.2,
+                attemptDelaySecondFloat=0.05,
+                addressInfoResolver=lambda *args: addressInfoList,
+                socketFactory=socketFactory,
+            )
+        elapsedFloat = time.monotonic() - startFloat
+
+        # Ten attempts of 0.2 seconds each, started 0.05 apart, would take 0.65.
+        self.assertLess(elapsedFloat, 0.5)
+        timeoutList = [fakeSocket.timeout for fakeSocket in socketFactory.socketList]
+        self.assertLessEqual(len(timeoutList), 4)
+        self.assertEqual(timeoutList[0], 0.2)
+        for indexInt, timeoutFloat in enumerate(timeoutList):
+            self.assertGreater(timeoutFloat, 0)
+            self.assertLessEqual(timeoutFloat, 0.2 - indexInt * 0.05)
+
+    def testNoTimeoutLeavesEveryAttemptUnlimited(self) -> None:
+        socketFactory = FakeSocketFactory(
+            {"2001:db8::a": ("fail", 0), "192.0.2.1": ("ok", 0)},
+        )
+
+        connectedSocket = createHappyEyeballsConnection(
+            ("example.test", 443),
+            None,
+            addressInfoResolver=lambda *args: [IPV6_A, IPV4_A],
+            socketFactory=socketFactory,
+        )
+
+        self.assertEqual(connectedSocket.hostStr, "192.0.2.1")
+        self.assertEqual(
+            [fakeSocket.timeout for fakeSocket in socketFactory.socketList],
+            [None, None],
+        )
 
     def testUrlsAreOpenedWithRacingConnections(self) -> None:
         with (

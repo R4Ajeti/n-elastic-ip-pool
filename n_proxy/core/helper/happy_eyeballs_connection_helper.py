@@ -5,6 +5,7 @@ at a time and waits the whole timeout on each. On a network with broken IPv6,
 every request then stalls on the IPv6 addresses before IPv4 is tried. Here the
 next address starts after a short delay, or at once when the earlier attempts
 have all failed; the first connection to succeed wins and the others are closed.
+The timeout limits the whole race, however many addresses the host has.
 URLs opened here also start with the address family that last won for the host, so
 only the first connection of a process waits for a dead family.
 """
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import socket
 import threading
+import time
 from collections.abc import Callable, MutableMapping, Sequence
 from functools import cache, partial
 from http.client import HTTPConnection, HTTPSConnection
@@ -155,8 +157,9 @@ def createHappyEyeballsConnection(
 ) -> socket.socket:
     """Connect like ``socket.create_connection``, but race the host's addresses.
 
-    ``timeout`` bounds each connection attempt and stays set on the returned socket;
-    ``None`` waits without a limit. Raises the first error when all attempts fail.
+    ``timeout`` bounds the whole race: an address that starts later gets only the
+    time that is left, and none starts once it is spent. It stays set on the returned
+    socket; ``None`` waits without a limit. Raises the first error when all attempts fail.
     With ``winningFamilyByHostDict``, the race starts with the family recorded for
     the host and records the one that wins. A host with a single address, such as a
     literal IP, is connected without any extra thread.
@@ -176,22 +179,31 @@ def createHappyEyeballsConnection(
             addressInfoList[0], timeout, source_address, socketFactory,
         )
 
+    deadlineFloat = None if timeout is None else time.monotonic() + timeout
     race = _ConnectionRace()
     deliveredBool = False
     try:
         for indexInt, addressInfo in enumerate(addressInfoList):
-            if indexInt and race.waitBeforeNextAttempt(attemptDelaySecondFloat):
-                break
+            attemptTimeout = timeout
+            if indexInt:
+                if race.waitBeforeNextAttempt(attemptDelaySecondFloat):
+                    break
+                if deadlineFloat is not None:
+                    attemptTimeout = deadlineFloat - time.monotonic()
+                    if attemptTimeout <= 0:
+                        break
             race.start(
                 partial(
                     connectAddress,
                     addressInfo,
-                    timeout,
+                    attemptTimeout,
                     source_address,
                     socketFactory,
                 ),
             )
         connectedSocket = race.waitForResult()
+        # A later address connected with less; the caller gets the timeout it asked for.
+        connectedSocket.settimeout(timeout)
         winningFamilyByHostDict[hostStr] = connectedSocket.family
         deliveredBool = True
         return connectedSocket

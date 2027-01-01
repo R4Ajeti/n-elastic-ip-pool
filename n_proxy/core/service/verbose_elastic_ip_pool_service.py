@@ -195,7 +195,9 @@ class VerboseElasticIpPoolService(ElasticIpPoolService):
         if self.useSavedProxyBool:
             self.logDebug(
                 "[run] cache read URL:",
-                self.redactUrlValue(self.keyValStoreProxy.buildGetUrl(keyValKeyHashStr)),
+                self.redactUrlValue(self.keyValStoreProxy.buildGetUrl(keyValKeyHashStr))
+                if hasattr(self.keyValStoreProxy, "buildGetUrl")
+                else "unavailable from injected proxy",
             )
         return self.finalValueStr
 
@@ -467,7 +469,9 @@ class VerboseElasticIpPoolService(ElasticIpPoolService):
         self.logInfo("[cache] saving proxy list:", self.redactProxyListValue(valueStr))
         self.logDebug(
             "[cache] save URL:",
-            self.redactUrlValue(self.keyValStoreProxy.buildSetUrl(keyValKeyStr, valueStr)),
+            self.redactUrlValue(self.keyValStoreProxy.buildSetUrl(keyValKeyStr, valueStr))
+            if hasattr(self.keyValStoreProxy, "buildSetUrl")
+            else "unavailable from injected proxy",
         )
         resultStr = super().update(valueStr)
         self.logProxyCacheValue(keyValKeyStr, resultStr, "keyval", "write")
